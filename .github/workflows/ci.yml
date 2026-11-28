@@ -73,8 +73,10 @@ jobs:
         run: scripts/build-mac-app.sh --debug
       - name: Swift smoke test
         run: swift test --package-path apple
-      - name: Launch the app and drive it from the CLI
-        run: cargo build -p hiccup-cli --locked && scripts/test-mac-app.sh
+      - name: Launch the app
+        # The runner shows no SwiftUI window, so the app is not driven here:
+        # run scripts/test-mac-app.sh locally for that.
+        run: scripts/test-mac-app.sh --launch-only
 
   msrv:
     name: MSRV

@@ -4,11 +4,17 @@
 # Launches apple/build/Hiccup.app on a new project and drives it from the
 # CLI: it registers, starts its proxy on request, and stops on request.
 #
-#   scripts/test-mac-app.sh [path/to/hiccup]   (default: target/debug/hiccup)
+#   scripts/test-mac-app.sh [--launch-only] [path/to/hiccup]
+#
+# --launch-only checks that the app starts and stays up, without driving it:
+# GitHub's macOS runners start it but show no SwiftUI window, so its project
+# never opens there. The CLI-to-app path is also tested in Rust (hiccup-ffi).
 
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+LAUNCH_ONLY=false
+if [[ "${1:-}" == "--launch-only" ]]; then LAUNCH_ONLY=true; shift; fi
 HICCUP="${1:-$ROOT/target/debug/hiccup}"
 WORK="$(mktemp -d)" # short: a socket path has to fit in 104 bytes
 export HICCUP_DATA_DIR="$WORK/data" HICCUP_RUNTIME_DIR="$WORK/run"
@@ -25,6 +31,13 @@ for _ in $(seq 1 20); do
 done
 [[ -n $APP ]] || { echo "the app did not start" >&2; exit 1; }
 trap 'kill "$APP" 2>/dev/null || true; rm -rf "$WORK"' EXIT
+
+if [[ $LAUNCH_ONLY == true ]]; then
+  sleep 5
+  kill -0 "$APP" || { echo "the app exited" >&2; cat "$WORK/app.log" >&2; exit 1; }
+  echo "The app launched and stayed up."
+  exit 0
+fi
 
 ready=false
 for _ in $(seq 1 120); do
