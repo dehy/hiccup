@@ -21,7 +21,7 @@ pub enum ScopeCommand {
     /// Remove a rule, by its number in `hiccup scope list`.
     Remove {
         /// The rule's number.
-        number: usize,
+        number: u64,
     },
     /// List the rules.
     List,

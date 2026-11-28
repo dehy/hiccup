@@ -10,10 +10,7 @@ use hiccup_control::api::{
 use hiccup_http::{Anomaly, Head, Limits, Request, RequestHead, Response, ResponseHead, Span};
 
 pub(crate) fn parse(params: &MessageParseParams) -> Result<MessageView, RpcError> {
-    let raw = data_encoding::BASE64
-        .decode(params.raw.as_bytes())
-        .map_err(|_| RpcError::invalid_params("`raw` is not valid base64"))?;
-    view(&raw, params.kind)
+    view(&params.raw, params.kind)
 }
 
 fn view(raw: &[u8], kind: MessageKind) -> Result<MessageView, RpcError> {

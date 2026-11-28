@@ -515,6 +515,7 @@ dependencies = [
 name = "hiccup-control"
 version = "0.0.0"
 dependencies = [
+ "data-encoding",
  "dirs",
  "interprocess",
  "ring",

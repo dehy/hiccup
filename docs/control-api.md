@@ -275,7 +275,7 @@ Result:
   "direction": "request",
   "id": 7,
   "method": "POST",
-  "raw": "UE9TVCAvYXBpL2xvZ2luIEhUVFAvMS4xDQo…",
+  "raw": "UE9TVCAvYXBpL2xvZ2luIEhUVFAvMS4xDQpIb3N0OiBleGFtcGxlLmNvbQ0KQ29udGVudC1MZW5ndGg6IDANCg0K",
   "size": 412,
   "target": "/api/login",
   "tls": true,
@@ -296,7 +296,7 @@ Parameters:
 ```json
 {
   "id": 7,
-  "raw": "UE9TVCAvYXBpL2xvZ2luIEhUVFAvMS4xDQo…"
+  "raw": "UE9TVCAvYXBpL2xvZ2luIEhUVFAvMS4xDQpIb3N0OiBleGFtcGxlLmNvbQ0KQ29udGVudC1MZW5ndGg6IDANCg0K"
 }
 ```
 
@@ -309,7 +309,7 @@ Result:
 Errors:
 
 - `-32001`: no held item has this ID (resolved or timed out)
-- `-32602`: `raw` is not valid base64
+- `-32602`: a message is not valid base64
 
 ### `intercept.drop`
 
@@ -475,7 +475,7 @@ Result:
 
 Errors:
 
-- `-32602`: `raw` is not valid base64
+- `-32602`: a message is not valid base64
 - `-32602`: the head is larger than Hiccup reads
 
 ### `history.show`
@@ -496,13 +496,13 @@ Result:
 {
   "client": "127.0.0.1:52344",
   "duration_ms": 87,
-  "forwarded": "R0VUIC9hcGkvaXRlbXM/cGFnZT0yIEhUVFAvMS4xDQo…",
+  "forwarded": "R0VUIC9hcGkvaXRlbXM/cGFnZT0yIEhUVFAvMS4xDQpIb3N0OiBleGFtcGxlLmNvbQ0KDQo=",
   "id": 42,
   "method": "GET",
   "mime": "application/json",
-  "received": "R0VUIC9hcGkvaXRlbXM/cGFnZT0yIEhUVFAvMS4xDQo…",
+  "received": "R0VUIC9hcGkvaXRlbXM/cGFnZT0yIEhUVFAvMS4xDQpIb3N0OiBleGFtcGxlLmNvbQ0KDQo=",
   "request_size": 412,
-  "response": "SFRUUC8xLjEgMjAwIE9LDQo…",
+  "response": "SFRUUC8xLjEgMjAwIE9LDQpDb250ZW50LUxlbmd0aDogMg0KDQpvaw==",
   "response_size": 5321,
   "started_ms": 1764000000000,
   "status": 200,
@@ -579,7 +579,7 @@ Result:
     "reuse_connection": false,
     "update_content_length": false
   },
-  "request": "R0VUIC9hcGkvaXRlbXM/cGFnZT0yIEhUVFAvMS4xDQo…",
+  "request": "R0VUIC9hcGkvaXRlbXM/cGFnZT0yIEhUVFAvMS4xDQpIb3N0OiBleGFtcGxlLmNvbQ0KDQo=",
   "target": {
     "host": "example.com",
     "port": 443,
@@ -593,7 +593,7 @@ Errors:
 - `-32001`: no project is open (start the instance with --project)
 - `-32602`: no recorded exchange has this ID
 - `-32602`: `target` and `request` are needed without `from_history`
-- `-32602`: `request` is not valid base64
+- `-32602`: a message is not valid base64
 
 ### `repeater.show`
 
@@ -619,7 +619,7 @@ Result:
     "reuse_connection": false,
     "update_content_length": false
   },
-  "request": "R0VUIC9hcGkvaXRlbXM/cGFnZT0yIEhUVFAvMS4xDQo…",
+  "request": "R0VUIC9hcGkvaXRlbXM/cGFnZT0yIEhUVFAvMS4xDQpIb3N0OiBleGFtcGxlLmNvbQ0KDQo=",
   "target": {
     "host": "example.com",
     "port": 443,
@@ -664,7 +664,7 @@ Result:
     "reuse_connection": false,
     "update_content_length": false
   },
-  "request": "R0VUIC9hcGkvaXRlbXM/cGFnZT0yIEhUVFAvMS4xDQo…",
+  "request": "R0VUIC9hcGkvaXRlbXM/cGFnZT0yIEhUVFAvMS4xDQpIb3N0OiBleGFtcGxlLmNvbQ0KDQo=",
   "target": {
     "host": "example.com",
     "port": 443,
@@ -677,7 +677,7 @@ Errors:
 
 - `-32001`: no project is open (start the instance with --project)
 - `-32602`: no repeater tab has this ID
-- `-32602`: `request` is not valid base64
+- `-32602`: a message is not valid base64
 
 ### `repeater.close`
 
@@ -721,9 +721,9 @@ Result:
   "sends": [
     {
       "id": 17,
-      "request": "R0VUIC9hcGkvaXRlbXM/cGFnZT0yIEhUVFAvMS4xDQo…",
+      "request": "R0VUIC9hcGkvaXRlbXM/cGFnZT0yIEhUVFAvMS4xDQpIb3N0OiBleGFtcGxlLmNvbQ0KDQo=",
       "request_size": 412,
-      "response": "SFRUUC8xLjEgMjAwIE9LDQo…",
+      "response": "SFRUUC8xLjEgMjAwIE9LDQpDb250ZW50LUxlbmd0aDogMg0KDQpvaw==",
       "response_size": 5321,
       "started_ms": 1764000000000,
       "status": 200,
@@ -815,9 +815,9 @@ Result:
 ```json
 {
   "id": 17,
-  "request": "R0VUIC9hcGkvaXRlbXM/cGFnZT0yIEhUVFAvMS4xDQo…",
+  "request": "R0VUIC9hcGkvaXRlbXM/cGFnZT0yIEhUVFAvMS4xDQpIb3N0OiBleGFtcGxlLmNvbQ0KDQo=",
   "request_size": 412,
-  "response": "SFRUUC8xLjEgMjAwIE9LDQo…",
+  "response": "SFRUUC8xLjEgMjAwIE9LDQpDb250ZW50LUxlbmd0aDogMg0KDQpvaw==",
   "response_size": 5321,
   "started_ms": 1764000000000,
   "status": 200,

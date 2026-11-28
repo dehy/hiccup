@@ -303,13 +303,8 @@ fn fetch(globals: &Globals, id: u64) -> Option<(PendingItem, Vec<u8>)> {
         to_value(&ItemParams { id }),
     )?;
     let item: PendingItem = serde_json::from_value(value).expect("typed");
-    match data_encoding::BASE64.decode(item.raw.as_bytes()) {
-        Ok(raw) => Some((item, raw)),
-        Err(e) => {
-            eprintln!("hiccup: the instance sent invalid base64: {e}");
-            None
-        }
-    }
+    let raw = item.raw.clone();
+    Some((item, raw))
 }
 
 fn show(args: &ShowArgs, globals: &Globals) -> ExitCode {
@@ -407,7 +402,7 @@ fn edit(args: &EditArgs, globals: &Globals) -> ExitCode {
     }
     let params = ForwardParams {
         id: args.id,
-        raw: Some(data_encoding::BASE64.encode(&edited)),
+        raw: Some(edited.clone()),
     };
     call(
         globals,

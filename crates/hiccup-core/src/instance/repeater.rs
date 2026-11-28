@@ -29,7 +29,12 @@ struct Details {
 }
 
 impl Instance {
-    pub(super) async fn repeater_list(&self) -> Result<RepeaterTabs, RpcError> {
+    /// `repeater.list`: the tabs, without their requests.
+    ///
+    /// # Errors
+    ///
+    /// Fails if no project is open.
+    pub async fn repeater_list(&self) -> Result<RepeaterTabs, RpcError> {
         let store = self.project()?.store.clone();
         let tabs = blocking(move || store.lock().expect("not poisoned").tabs()).await?;
         Ok(RepeaterTabs {
@@ -37,13 +42,18 @@ impl Instance {
         })
     }
 
-    pub(super) async fn repeater_new(
+    /// `repeater.new`: opens a tab.
+    ///
+    /// # Errors
+    ///
+    /// See the `repeater.new` method in `docs/control-api.md`.
+    pub async fn repeater_new(
         &self,
         params: RepeaterNewParams,
     ) -> Result<RepeaterTab, RpcError> {
         let store = self.project()?.store.clone();
         let mut target = params.target;
-        let mut request = params.request.as_deref().map(decode).transpose()?;
+        let mut request = params.request;
         if let Some(id) = params.from_history {
             let (key, history) = (i64::try_from(id).unwrap_or(-1), store.clone());
             let record = blocking(move || history.lock().expect("not poisoned").get(key))
@@ -80,11 +90,21 @@ impl Instance {
         Ok(api_tab(&tab, true))
     }
 
-    pub(super) async fn repeater_show(&self, id: u64) -> Result<RepeaterTab, RpcError> {
+    /// `repeater.show`: a tab, with its request.
+    ///
+    /// # Errors
+    ///
+    /// Fails if no project is open or no tab has this ID.
+    pub async fn repeater_show(&self, id: u64) -> Result<RepeaterTab, RpcError> {
         Ok(api_tab(&self.load_tab(id).await?, true))
     }
 
-    pub(super) async fn repeater_update(
+    /// `repeater.update`: changes a tab.
+    ///
+    /// # Errors
+    ///
+    /// Fails if no project is open or no tab has this ID.
+    pub async fn repeater_update(
         &self,
         params: RepeaterUpdateParams,
     ) -> Result<RepeaterTab, RpcError> {
@@ -97,7 +117,7 @@ impl Instance {
             (tab.host, tab.port, tab.tls) = (target.host, target.port, target.tls);
         }
         if let Some(request) = params.request {
-            tab.request = decode(&request)?;
+            tab.request = request;
         }
         if let Some(options) = params.options {
             tab.options = options_json(options);
@@ -110,7 +130,12 @@ impl Instance {
         Ok(api_tab(&tab, true))
     }
 
-    pub(super) async fn repeater_close(&self, id: u64) -> Result<(), RpcError> {
+    /// `repeater.close`: closes a tab and forgets its history.
+    ///
+    /// # Errors
+    ///
+    /// Fails if no project is open or no tab has this ID.
+    pub async fn repeater_close(&self, id: u64) -> Result<(), RpcError> {
         let store = self.project()?.store.clone();
         let key = i64::try_from(id).unwrap_or(-1);
         if !blocking(move || store.lock().expect("not poisoned").delete_tab(key)).await? {
@@ -120,7 +145,14 @@ impl Instance {
         Ok(())
     }
 
-    pub(super) async fn repeater_send(&self, id: u64) -> Result<RepeaterSent, RpcError> {
+    /// `repeater.send`: sends a tab's request and records it. Dropping the
+    /// call cancels the send, and nothing is recorded.
+    ///
+    /// # Errors
+    ///
+    /// Fails if no project is open or no tab has this ID; a failed send is
+    /// a result, with its `error`.
+    pub async fn repeater_send(&self, id: u64) -> Result<RepeaterSent, RpcError> {
         let tab = self.load_tab(id).await?;
         let options: RepeaterOptions = serde_json::from_str(&tab.options).unwrap_or_default();
         let helpers = Helpers {
@@ -155,7 +187,6 @@ impl Instance {
         let saved = rows.clone();
         let ids =
             blocking(move || store.lock().expect("not poisoned").insert_sends(&saved)).await?;
-        let b64 = |b: &[u8]| data_encoding::BASE64.encode(b);
         Ok(RepeaterSent {
             sends: rows
                 .into_iter()
@@ -164,15 +195,20 @@ impl Instance {
                     let row = RepeaterSend { id, ..row };
                     RepeaterSendItem {
                         summary: send_summary(&row),
-                        request: b64(&row.request),
-                        response: b64(&row.response),
+                        request: row.request,
+                        response: row.response,
                     }
                 })
                 .collect(),
         })
     }
 
-    pub(super) async fn repeater_history(
+    /// `repeater.history`: what was sent from a tab, newest first.
+    ///
+    /// # Errors
+    ///
+    /// See the `repeater.history` method in `docs/control-api.md`.
+    pub async fn repeater_history(
         &self,
         params: RepeaterHistoryParams,
     ) -> Result<RepeaterHistoryPage, RpcError> {
@@ -195,7 +231,12 @@ impl Instance {
         })
     }
 
-    pub(super) async fn repeater_history_show(
+    /// `repeater.history_show`: one send, with its bytes.
+    ///
+    /// # Errors
+    ///
+    /// Fails if no project is open or nothing was sent with this ID.
+    pub async fn repeater_history_show(
         &self,
         id: u64,
     ) -> Result<RepeaterSendItem, RpcError> {
@@ -204,11 +245,10 @@ impl Instance {
         let send = blocking(move || store.lock().expect("not poisoned").send(key))
             .await?
             .ok_or_else(|| RpcError::invalid_params(format!("nothing was sent with ID {id}")))?;
-        let b64 = |b: &[u8]| data_encoding::BASE64.encode(b);
         Ok(RepeaterSendItem {
             summary: send_summary(&send),
-            request: b64(&send.request),
-            response: b64(&send.response),
+            request: send.request,
+            response: send.response,
         })
     }
 
@@ -241,12 +281,6 @@ impl Instance {
 
 fn no_tab(id: u64) -> RpcError {
     RpcError::invalid_params(format!("no repeater tab {id}"))
-}
-
-fn decode(b64: &str) -> Result<Vec<u8>, RpcError> {
-    data_encoding::BASE64
-        .decode(b64.as_bytes())
-        .map_err(|_| RpcError::invalid_params("`request` is not valid base64"))
 }
 
 fn check(target: &RepeaterTarget) -> Result<(), RpcError> {
@@ -290,7 +324,7 @@ fn api_tab(tab: &Tab, with_request: bool) -> RepeaterTab {
             tls: tab.tls,
         },
         options: serde_json::from_str(&tab.options).unwrap_or_default(),
-        request: with_request.then(|| data_encoding::BASE64.encode(&tab.request)),
+        request: with_request.then(|| tab.request.clone()),
     }
 }
 

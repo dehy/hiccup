@@ -150,12 +150,6 @@ fn describe_url(s: &HistorySummary) -> String {
     url(s.tls, &upstream, &target)
 }
 
-pub(crate) fn decode(field: &str) -> Vec<u8> {
-    data_encoding::BASE64
-        .decode(field.as_bytes())
-        .unwrap_or_else(|e| panic!("the instance sent invalid base64: {e}"))
-}
-
 fn show(args: &ShowArgs, globals: &Globals) -> ExitCode {
     let params = to_value(&ItemParams { id: args.id });
     if globals.json {
@@ -165,9 +159,9 @@ fn show(args: &ShowArgs, globals: &Globals) -> ExitCode {
         return ExitCode::FAILURE;
     };
     let item: HistoryItem = serde_json::from_value(value).expect("typed");
-    let response = item.response.as_deref().map(decode);
+    let response = item.response;
     let out = if args.request {
-        for_stdout(decode(&item.received), true)
+        for_stdout(item.received, true)
     } else if args.response {
         let Some(response) = response else {
             eprintln!("hiccup: exchange {} has no response", args.id);
@@ -186,7 +180,7 @@ fn show(args: &ShowArgs, globals: &Globals) -> ExitCode {
             out.push_str(&format!(" (failed: {})", escape(error.as_bytes())));
         }
         let mut out = format!("{out}\n").into_bytes();
-        out.extend(for_stdout(decode(&item.received), false));
+        out.extend(for_stdout(item.received, false));
         if let Some(response) = response {
             out.extend_from_slice(b"\n");
             out.extend(for_stdout(response, false));
