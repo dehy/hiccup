@@ -12,15 +12,22 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 HICCUP="${1:-$ROOT/target/debug/hiccup}"
 WORK="$(mktemp -d)" # short: a socket path has to fit in 104 bytes
 export HICCUP_DATA_DIR="$WORK/data" HICCUP_RUNTIME_DIR="$WORK/run"
-"$ROOT/apple/build/Hiccup.app/Contents/MacOS/HiccupApp" "$WORK/Smoke.hiccup" &
+"$ROOT/apple/build/Hiccup.app/Contents/MacOS/HiccupApp" "$WORK/Smoke.hiccup" >"$WORK/app.log" 2>&1 &
 APP=$!
 trap 'kill "$APP" 2>/dev/null || true; rm -rf "$WORK"' EXIT
 
-for _ in $(seq 1 60); do
-  "$HICCUP" --instance smoke proxy status >/dev/null 2>&1 && break
-  kill -0 "$APP" || { echo "the app exited" >&2; exit 1; }
+ready=false
+for _ in $(seq 1 120); do
+  if "$HICCUP" --instance smoke proxy status >/dev/null 2>&1; then ready=true; break; fi
+  kill -0 "$APP" || break
   sleep 0.5
 done
+if [[ $ready != true ]]; then
+  echo "The app did not register. Its output, and its files:" >&2
+  cat "$WORK/app.log" >&2
+  ls -laR "$WORK" >&2
+  exit 1
+fi
 "$HICCUP" --instance smoke proxy start --listen 127.0.0.1:0
 "$HICCUP" --instance smoke --json proxy status | grep -q '"running": true'
 "$HICCUP" --instance smoke instance stop
