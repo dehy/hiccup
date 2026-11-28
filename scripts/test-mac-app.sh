@@ -12,8 +12,17 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 HICCUP="${1:-$ROOT/target/debug/hiccup}"
 WORK="$(mktemp -d)" # short: a socket path has to fit in 104 bytes
 export HICCUP_DATA_DIR="$WORK/data" HICCUP_RUNTIME_DIR="$WORK/run"
-"$ROOT/apple/build/Hiccup.app/Contents/MacOS/HiccupApp" "$WORK/Smoke.hiccup" >"$WORK/app.log" 2>&1 &
-APP=$!
+# Through LaunchServices, as a user would: the app joins the GUI session.
+open -n --env "HICCUP_DATA_DIR=$HICCUP_DATA_DIR" --env "HICCUP_RUNTIME_DIR=$HICCUP_RUNTIME_DIR" \
+  --stdout "$WORK/app.log" --stderr "$WORK/app.log" \
+  "$ROOT/apple/build/Hiccup.app" --args "$WORK/Smoke.hiccup"
+APP=""
+for _ in $(seq 1 20); do
+  APP="$(pgrep -f "$WORK/Smoke.hiccup" || true)"
+  [[ -n $APP ]] && break
+  sleep 0.5
+done
+[[ -n $APP ]] || { echo "the app did not start" >&2; exit 1; }
 trap 'kill "$APP" 2>/dev/null || true; rm -rf "$WORK"' EXIT
 
 ready=false
