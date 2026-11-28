@@ -47,10 +47,7 @@ impl Instance {
     /// # Errors
     ///
     /// See the `repeater.new` method in `docs/control-api.md`.
-    pub async fn repeater_new(
-        &self,
-        params: RepeaterNewParams,
-    ) -> Result<RepeaterTab, RpcError> {
+    pub async fn repeater_new(&self, params: RepeaterNewParams) -> Result<RepeaterTab, RpcError> {
         let store = self.project()?.store.clone();
         let mut target = params.target;
         let mut request = params.request;
@@ -236,10 +233,7 @@ impl Instance {
     /// # Errors
     ///
     /// Fails if no project is open or nothing was sent with this ID.
-    pub async fn repeater_history_show(
-        &self,
-        id: u64,
-    ) -> Result<RepeaterSendItem, RpcError> {
+    pub async fn repeater_history_show(&self, id: u64) -> Result<RepeaterSendItem, RpcError> {
         let store = self.project()?.store.clone();
         let key = i64::try_from(id).unwrap_or(-1);
         let send = blocking(move || store.lock().expect("not poisoned").send(key))

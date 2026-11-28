@@ -952,7 +952,8 @@ fn example_tab(request: bool) -> RepeaterTab {
             tls: true,
         },
         options: RepeaterOptions::default(),
-        request: request.then(|| b"GET /api/items?page=2 HTTP/1.1\r\nHost: example.com\r\n\r\n".to_vec()),
+        request: request
+            .then(|| b"GET /api/items?page=2 HTTP/1.1\r\nHost: example.com\r\n\r\n".to_vec()),
     }
 }
 
@@ -1118,7 +1119,8 @@ pub const METHODS: &[MessageDoc] = &[
         result: || {
             to_value(&PendingItem {
                 summary: example_summary(),
-                raw: b"POST /api/login HTTP/1.1\r\nHost: example.com\r\nContent-Length: 0\r\n\r\n".to_vec(),
+                raw: b"POST /api/login HTTP/1.1\r\nHost: example.com\r\nContent-Length: 0\r\n\r\n"
+                    .to_vec(),
             })
         },
         errors: NOT_FOUND,
@@ -1130,7 +1132,10 @@ pub const METHODS: &[MessageDoc] = &[
         params: || {
             to_value(&ForwardParams {
                 id: 7,
-                raw: Some(b"POST /api/login HTTP/1.1\r\nHost: example.com\r\nContent-Length: 0\r\n\r\n".to_vec()),
+                raw: Some(
+                    b"POST /api/login HTTP/1.1\r\nHost: example.com\r\nContent-Length: 0\r\n\r\n"
+                        .to_vec(),
+                ),
             })
         },
         result: || json!({}),
@@ -1312,7 +1317,8 @@ pub const METHODS: &[MessageDoc] = &[
             to_value(&RepeaterSent {
                 sends: vec![RepeaterSendItem {
                     summary: example_send(),
-                    request: b"GET /api/items?page=2 HTTP/1.1\r\nHost: example.com\r\n\r\n".to_vec(),
+                    request: b"GET /api/items?page=2 HTTP/1.1\r\nHost: example.com\r\n\r\n"
+                        .to_vec(),
                     response: b"HTTP/1.1 200 OK\r\nContent-Length: 2\r\n\r\nok".to_vec(),
                 }],
             })
