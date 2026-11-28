@@ -8,9 +8,12 @@ Create the Windows app on top of the C# bindings.
 
 ## Tasks
 
-- [ ] Windows App SDK project; NavigationView shell; project handling
+- [ ] Windows App SDK project; app ID and icons
+- [ ] NavigationView shell (Proxy, Repeater, Settings); project open/new
 - [ ] Embedded control server (CLI drives the GUI over a named pipe)
 
 ## Acceptance criteria
 
 - [ ] The app launches on Windows 10 1809+ and 11 (x64, arm64)
+- [ ] `hiccup proxy start` from a terminal updates the open app
+- [ ] Built in CI on every pull request

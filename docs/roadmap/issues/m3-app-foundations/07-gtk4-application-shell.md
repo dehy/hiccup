@@ -14,4 +14,6 @@ Create the Linux app skeleton.
 
 ## Acceptance criteria
 
-- [ ] `hiccup intercept forward` from a terminal updates the open GUI
+- [ ] The app launches on current Debian/Ubuntu and Fedora (x86_64, arm64)
+- [ ] `hiccup proxy start` from a terminal updates the open app
+- [ ] Built in CI on every pull request
