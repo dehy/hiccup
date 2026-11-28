@@ -9,8 +9,8 @@ use std::time::{Duration, Instant};
 
 use bytes::{Bytes, BytesMut};
 use hiccup_http::{
-    BodyDecoder, Error as HttpError, Framing, Head, Limits, Request, RequestHead, Response,
-    ResponseHead,
+    BodyDecoder, Error as HttpError, Framing, FramingDecision, Head, Limits, Request, RequestHead,
+    Response, ResponseHead,
 };
 use rustls::pki_types::ServerName;
 use tokio::io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt};
@@ -385,18 +385,17 @@ async fn forward<S: AsyncRead + AsyncWrite + Unpin>(
             .intercept
             .as_ref()
             .is_some_and(|q| q.matches(Direction::Request, &rule_input));
-    let (received, forwarded) = if stream_request {
-        let _ = client_buf.split_to(head.len());
-        let received = Request::from_parts(head, decision, Bytes::new(), Vec::new());
-        (received, Bytes::from(forwarded_head))
-    } else {
-        let Some(request) = read_whole_request(client, client_buf, ctx).await? else {
-            return Ok(Next::Close);
-        };
-        let _ = client_buf.split_to(request.len());
-        let mut forwarded = forwarded_head;
-        forwarded.extend_from_slice(request.body());
-        (request, Bytes::from(forwarded))
+    let Some((received, forwarded)) = receive_request(
+        client,
+        client_buf,
+        head,
+        forwarded_head,
+        stream_request,
+        ctx,
+    )
+    .await?
+    else {
+        return Ok(Next::Close);
     };
 
     let mut exchange = Exchange {
@@ -510,47 +509,16 @@ async fn forward<S: AsyncRead + AsyncWrite + Unpin>(
             Framing::Length(_) | Framing::Chunked | Framing::UntilClose
         )
     {
-        let up = upstream.as_mut().expect("upstream is connected");
-        let _ = up.buf.split_to(head.len());
-        let streamed = relay_body(
-            &mut up.stream,
-            &mut up.buf,
+        return stream_response(
             client,
-            head.as_bytes(),
-            framing,
-            &exchange.upstream,
+            exchange,
+            head,
+            decision,
+            (keep_client, keep_upstream),
+            upstream,
             ctx,
         )
         .await;
-        exchange.response = Some(Response::from_parts(
-            head,
-            decision,
-            streamed.kept,
-            streamed.anomalies,
-        ));
-        exchange.response_truncated = streamed.truncated;
-        if streamed.result.is_err() || !keep_upstream {
-            *upstream = None;
-        }
-        let ok = match streamed.result {
-            Ok(()) => true,
-            Err(Failure::Read(detail)) => {
-                // The head is already sent: the client sees a cut response.
-                exchange.error = Some(detail);
-                false
-            }
-            Err(Failure::Write(e)) => {
-                exchange.error = Some(format!("cannot send the response to the client: {e}"));
-                notify(ctx, &mut exchange);
-                return Err(e);
-            }
-        };
-        notify(ctx, &mut exchange);
-        return Ok(if ok && keep_client && framing != Framing::UntilClose {
-            Next::Continue
-        } else {
-            Next::Close
-        });
     }
 
     let up = upstream.as_mut().expect("upstream is connected");
@@ -620,6 +588,85 @@ async fn forward<S: AsyncRead + AsyncWrite + Unpin>(
         *upstream = None;
     }
     Ok(if keep_client && framing != Framing::UntilClose {
+        Next::Continue
+    } else {
+        Next::Close
+    })
+}
+
+/// The request as received and as forwarded: only its head if `stream` (the
+/// body stays in `client_buf`), else all of it. `None` if the client left.
+async fn receive_request<S: AsyncRead + AsyncWrite + Unpin>(
+    client: &mut S,
+    client_buf: &mut BytesMut,
+    head: RequestHead,
+    mut forwarded_head: Vec<u8>,
+    stream: bool,
+    ctx: &Context,
+) -> io::Result<Option<(Request, Bytes)>> {
+    if stream {
+        let _ = client_buf.split_to(head.len());
+        let decision = head.framing();
+        let received = Request::from_parts(head, decision, Bytes::new(), Vec::new());
+        return Ok(Some((received, Bytes::from(forwarded_head))));
+    }
+    let Some(request) = read_whole_request(client, client_buf, ctx).await? else {
+        return Ok(None);
+    };
+    let _ = client_buf.split_to(request.len());
+    forwarded_head.extend_from_slice(request.body());
+    Ok(Some((request, Bytes::from(forwarded_head))))
+}
+
+/// Relays the response body as it arrives, then records the exchange.
+/// The pair says whether the client and upstream connections may be reused.
+async fn stream_response<S: AsyncRead + AsyncWrite + Unpin>(
+    client: &mut S,
+    mut exchange: Exchange,
+    head: ResponseHead,
+    decision: FramingDecision,
+    (keep_client, keep_upstream): (bool, bool),
+    upstream: &mut Option<Upstream>,
+    ctx: &Context,
+) -> io::Result<Next> {
+    let framing = decision.framing;
+    let up = upstream.as_mut().expect("upstream is connected");
+    let _ = up.buf.split_to(head.len());
+    let streamed = relay_body(
+        &mut up.stream,
+        &mut up.buf,
+        client,
+        head.as_bytes(),
+        framing,
+        &exchange.upstream,
+        ctx,
+    )
+    .await;
+    exchange.response = Some(Response::from_parts(
+        head,
+        decision,
+        streamed.kept,
+        streamed.anomalies,
+    ));
+    exchange.response_truncated = streamed.truncated;
+    if streamed.result.is_err() || !keep_upstream {
+        *upstream = None;
+    }
+    let ok = match streamed.result {
+        Ok(()) => true,
+        Err(Failure::Read(detail)) => {
+            // The head is already sent: the client sees a cut response.
+            exchange.error = Some(detail);
+            false
+        }
+        Err(Failure::Write(e)) => {
+            exchange.error = Some(format!("cannot send the response to the client: {e}"));
+            notify(ctx, &mut exchange);
+            return Err(e);
+        }
+    };
+    notify(ctx, &mut exchange);
+    Ok(if ok && keep_client && framing != Framing::UntilClose {
         Next::Continue
     } else {
         Next::Close
