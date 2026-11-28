@@ -40,6 +40,15 @@ impl Notifier {
     pub fn notify(&self, method: &str, params: Value) {
         let _ = self.0.send(Request::notification(method, params));
     }
+
+    /// Receives the notifications sent from now on, in process: what
+    /// `events.subscribe` gives a client, for a frontend that links the core.
+    /// A receiver that falls too far behind gets
+    /// [`RecvError::Lagged`](broadcast::error::RecvError::Lagged).
+    #[must_use]
+    pub fn subscribe(&self) -> broadcast::Receiver<Request> {
+        self.0.subscribe()
+    }
 }
 
 impl Default for Notifier {

@@ -10,6 +10,7 @@
 //! desktop apps all drive Hiccup through it.
 
 mod instance;
+mod message;
 mod params;
 mod project;
 

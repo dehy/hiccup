@@ -161,6 +161,11 @@ fn filters_and_pages() {
     assert_eq!(page.len(), 2);
     let next = store.list(&Filter::default(), Some(page[1].id), 2).unwrap();
     assert_eq!(next.iter().map(|s| s.id).collect::<Vec<_>>(), [a]);
+    let newer = Filter {
+        after: Some(a),
+        ..Filter::default()
+    };
+    assert_eq!(ids(newer), [c, b], "only newer than `after`");
 }
 
 #[cfg(unix)]

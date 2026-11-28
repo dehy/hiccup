@@ -132,6 +132,8 @@ pub struct Filter {
     pub search: Option<Vec<u8>>,
     /// Only exchanges in this scope.
     pub scope: Option<Scope>,
+    /// Only exchanges newer than this ID.
+    pub after: Option<i64>,
 }
 
 /// One exchange, without its messages.
@@ -385,6 +387,7 @@ impl Store {
                                   e.delivered_blob)
                      AND instr(b.data, ?6) > 0))
                AND (NOT ?8 OR in_scope(e.tls, e.host, e.upstream, e.target))
+               AND (?9 IS NULL OR e.id > ?9)
              ORDER BY e.id DESC
              LIMIT ?7"
         ))?;
@@ -398,6 +401,7 @@ impl Store {
                 filter.search,
                 limit,
                 filter.scope.is_some(),
+                filter.after,
             ],
             summary,
         )?;

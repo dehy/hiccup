@@ -11,10 +11,10 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 use hiccup_control::api::{
     ExchangeRequestEvent, ExchangeResponseEvent, ForwardAllResult, ForwardParams, HistoryItem,
-    HistoryListParams, HistoryPage, HistorySummary, InstanceInfo, InterceptResolvedEvent,
-    InterceptSettingsParams, InterceptStatus, ItemParams, PendingItem, PendingSummary,
-    ProxyStartParams, ProxyStartResult, ProxyStatus, ScopeRemoveParams, ScopeRuleParams,
-    ScopeRules, ScopeTestParams, ScopeTestResult, method, notification,
+    HistoryListParams, HistoryPage, HistoryRecordedEvent, HistorySummary, InstanceInfo,
+    InterceptResolvedEvent, InterceptSettingsParams, InterceptStatus, ItemParams, PendingItem,
+    PendingSummary, ProxyStartParams, ProxyStartResult, ProxyStatus, ScopeRemoveParams,
+    ScopeRuleParams, ScopeRules, ScopeTestParams, ScopeTestResult, method, notification,
 };
 use hiccup_control::{API_VERSION, BoxFuture, ErrorCode, Handler, Notifier, RpcError};
 use hiccup_proxy::{
@@ -116,7 +116,14 @@ impl Instance {
     ///
     /// Fails if the project cannot be opened, or one already is.
     pub fn open_project(&self, path: &Path) -> Result<(), String> {
-        let project = Project::open(path).map_err(|e| e.to_string())?;
+        let notifier = self.notifier.clone();
+        let project = Project::open(path, move |id| {
+            let event = HistoryRecordedEvent {
+                id: u64::try_from(id).unwrap_or(0),
+            };
+            notifier.notify(notification::HISTORY_RECORDED, value(&event));
+        })
+        .map_err(|e| e.to_string())?;
         self.project
             .set(Arc::new(project))
             .map_err(|_| "a project is already open".to_owned())
@@ -387,6 +394,7 @@ impl Instance {
             mime: params.mime,
             search: params.search.map(String::into_bytes),
             scope: params.in_scope.then(|| self.intercept.scope()),
+            after: params.after.map(|a| i64::try_from(a).unwrap_or(i64::MAX)),
         };
         let before = params.before.map(|b| i64::try_from(b).unwrap_or(i64::MAX));
         let items = blocking(move || {
@@ -467,6 +475,7 @@ impl Handler for Instance {
                     forwarded: self.intercept.forward_all(),
                 }),
                 method::HISTORY_LIST => reply(&self.history_list(parse(params)?).await?),
+                method::MESSAGE_PARSE => reply(&crate::message::parse(&parse(params)?)?),
                 method::HISTORY_SHOW => {
                     let ItemParams { id } = parse(params)?;
                     reply(&self.history_show(id).await?)

@@ -26,7 +26,12 @@ pub(crate) struct Project {
 }
 
 impl Project {
-    pub(crate) fn open(path: &Path) -> Result<Self, StoreError> {
+    /// Opens the project at `path`; `on_recorded` gets the ID of each
+    /// exchange once it is written.
+    pub(crate) fn open(
+        path: &Path,
+        on_recorded: impl Fn(i64) + Send + 'static,
+    ) -> Result<Self, StoreError> {
         let store = Arc::new(Mutex::new(Store::open(path)?));
         let (tx, rx) = std::sync::mpsc::sync_channel::<Exchange>(QUEUE);
         let writes = store.clone();
@@ -35,8 +40,9 @@ impl Project {
             .spawn(move || {
                 for exchange in rx {
                     let inserted = writes.lock().expect("not poisoned").insert(&exchange);
-                    if let Err(e) = inserted {
-                        warn!(error = %e, "cannot record an exchange in the project");
+                    match inserted {
+                        Ok(id) => on_recorded(id),
+                        Err(e) => warn!(error = %e, "cannot record an exchange in the project"),
                     }
                 }
             })

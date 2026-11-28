@@ -68,6 +68,8 @@ pub mod method {
     pub const REPEATER_HISTORY: &str = "repeater.history";
     /// Show one request sent from a tab, with its response.
     pub const REPEATER_HISTORY_SHOW: &str = "repeater.history_show";
+    /// Locate the parts of an HTTP message, for a viewer or an editor.
+    pub const MESSAGE_PARSE: &str = "message.parse";
 }
 
 /// Notification names.
@@ -82,6 +84,8 @@ pub mod notification {
     pub const INTERCEPT_PENDING: &str = "intercept.pending";
     /// A held message left the intercept queue.
     pub const INTERCEPT_RESOLVED: &str = "intercept.resolved";
+    /// An exchange was written to the project's history.
+    pub const HISTORY_RECORDED: &str = "history.recorded";
     /// The proxy started or stopped.
     pub const PROXY_STATE: &str = "proxy.state";
     /// The subscriber fell behind and missed events; the connection closes.
@@ -381,6 +385,10 @@ pub struct HistoryListParams {
     /// Only exchanges older than this ID: the last one of the previous page.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub before: Option<u64>,
+    /// Only exchanges newer than this ID, e.g. the newest one shown, after
+    /// `history.recorded`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub after: Option<u64>,
     /// At most this many (default 100, at most 1000).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub limit: Option<u32>,
@@ -674,6 +682,88 @@ pub struct RepeaterSent {
 pub struct RepeaterHistoryPage {
     /// Newest first.
     pub items: Vec<RepeaterSendSummary>,
+}
+
+/// `history.recorded`: an exchange was written to the project's history.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct HistoryRecordedEvent {
+    /// Its ID in the project, as in `history.list` and `history.show`.
+    pub id: u64,
+}
+
+/// Which kind of message `message.parse` reads.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum MessageKind {
+    /// A request.
+    Request,
+    /// A response (framed as the answer to a `GET`).
+    Response,
+}
+
+/// Parameters of `message.parse`.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct MessageParseParams {
+    /// The message, base64-encoded.
+    pub raw: String,
+    /// What it is.
+    pub kind: MessageKind,
+}
+
+/// A byte range `start..end` into the message given to `message.parse`.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ByteRange {
+    /// Offset of the first byte.
+    pub start: u64,
+    /// Offset one past the last byte.
+    pub end: u64,
+}
+
+/// A header field in a [`MessageView`].
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct HeaderView {
+    /// The name, verbatim (with any whitespace before the colon).
+    pub name: ByteRange,
+    /// The value, without surrounding whitespace.
+    pub value: ByteRange,
+    /// Its whole line (or lines, if folded), line endings included.
+    pub line: ByteRange,
+}
+
+/// Something unusual in a message, e.g. `whitespace_before_colon`.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct AnomalyView {
+    /// What it is, in snake case.
+    pub kind: String,
+    /// Where it is.
+    pub at: ByteRange,
+}
+
+/// Result of `message.parse`: where each part of the message is. The bytes
+/// stay with the caller.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct MessageView {
+    /// The start line's parts: method, target and version (absent for
+    /// HTTP/0.9) of a request; version, status and reason of a response.
+    pub start_line: Vec<ByteRange>,
+    /// The header fields, in order.
+    pub headers: Vec<HeaderView>,
+    /// Whether the head ends (with an empty line). If not, it is read as if
+    /// it did, e.g. while it is being typed.
+    pub head_complete: bool,
+    /// The body, as framed by the head.
+    pub body: ByteRange,
+    /// Why the body cannot be read as framed (e.g. it is shorter than its
+    /// `Content-Length`); `body` is then the rest of the bytes.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub body_error: Option<String>,
+    /// Bytes after the message, e.g. a second request.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub extra: Option<ByteRange>,
+    /// Deviations from RFC 9112, as the proxy sees them.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub anomalies: Vec<AnomalyView>,
 }
 
 /// `exchange.request`: a request was received, before it is held or
@@ -1050,6 +1140,41 @@ pub const METHODS: &[MessageDoc] = &[
         errors: &[NO_PROJECT, (-32602, "`limit` is above 1000")],
     },
     MessageDoc {
+        name: method::MESSAGE_PARSE,
+        summary: "Locate the parts of an HTTP message (start line, headers, body, \
+                  anomalies) as byte ranges, the way the proxy reads it. For viewers and \
+                  editors: nothing is sent, and no project is needed.",
+        params: || {
+            to_value(&MessageParseParams {
+                raw: "UE9TVCAvbG9naW4gSFRUUC8xLjENCkhvc3QgOiBhLnRlc3QNCg0K".to_owned(),
+                kind: MessageKind::Request,
+            })
+        },
+        result: || {
+            let r = |start, end| ByteRange { start, end };
+            to_value(&MessageView {
+                start_line: vec![r(0, 4), r(5, 11), r(12, 20)],
+                headers: vec![HeaderView {
+                    name: r(22, 27),
+                    value: r(29, 35),
+                    line: r(22, 37),
+                }],
+                head_complete: true,
+                body: r(39, 39),
+                body_error: None,
+                extra: None,
+                anomalies: vec![AnomalyView {
+                    kind: "whitespace_before_colon".to_owned(),
+                    at: r(26, 27),
+                }],
+            })
+        },
+        errors: &[
+            (-32602, "`raw` is not valid base64"),
+            (-32602, "the head is larger than Hiccup reads"),
+        ],
+    },
+    MessageDoc {
         name: method::HISTORY_SHOW,
         summary: "Show one recorded exchange with its exact bytes.",
         params: || to_value(&ItemParams { id: 42 }),
@@ -1280,6 +1405,15 @@ pub const NOTIFICATIONS: &[MessageDoc] = &[
                 outcome: "edited".to_owned(),
             })
         },
+        result: || Value::Null,
+        errors: &[],
+    },
+    MessageDoc {
+        name: notification::HISTORY_RECORDED,
+        summary: "An exchange was written to the project's history: list it with \
+                  `history.list` and `after`, show it with `history.show`. It follows the \
+                  exchange's `exchange.response`.",
+        params: || to_value(&HistoryRecordedEvent { id: 42 }),
         result: || Value::Null,
         errors: &[],
     },
