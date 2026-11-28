@@ -16,13 +16,20 @@ if [[ "${1:-}" == "--debug" ]]; then CONFIG=debug; fi
 APP="$ROOT/apple/build/Hiccup.app"
 
 "$ROOT/scripts/build-apple.sh" ${1:+"$1"}
-swift build --package-path "$ROOT/apple" -c "$CONFIG" --product HiccupApp \
-  --arch arm64 --arch x86_64
-BIN="$(swift build --package-path "$ROOT/apple" -c "$CONFIG" --arch arm64 --arch x86_64 --show-bin-path)"
+# One build per architecture, joined by lipo: SwiftPM's own multi-arch build
+# (`--arch arm64 --arch x86_64`) does not link the XCFramework on every Xcode.
+bins=()
+for triple in arm64-apple-macosx13.0 x86_64-apple-macosx13.0; do
+  # A scratch path each: some SwiftPM versions share one products folder.
+  args=(--package-path "$ROOT/apple" -c "$CONFIG" --triple "$triple"
+    --scratch-path "$ROOT/apple/.build/$triple")
+  swift build "${args[@]}" --product HiccupApp
+  bins+=("$(swift build "${args[@]}" --show-bin-path)/HiccupApp")
+done
 
 rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
-cp "$BIN/HiccupApp" "$APP/Contents/MacOS/"
+lipo -create -output "$APP/Contents/MacOS/HiccupApp" "${bins[@]}"
 VERSION="$(sed -n 's/^version = "\(.*\)"/\1/p' "$ROOT/Cargo.toml" | head -n1)"
 sed "s/VERSION/$VERSION/g" "$ROOT/apple/App/Info.plist" > "$APP/Contents/Info.plist"
 ICONSET="$ROOT/apple/build/AppIcon.iconset"
