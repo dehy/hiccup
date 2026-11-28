@@ -12,6 +12,42 @@ use serde_json::{Value, json};
 
 use crate::API_VERSION;
 
+/// Message bytes: byte arrays in Rust (and in bindings), base64 (RFC 4648)
+/// on the JSON wire.
+mod b64 {
+    use data_encoding::BASE64;
+    use serde::{Deserialize, Deserializer, Serializer, de::Error as _};
+
+    pub fn serialize<S: Serializer>(bytes: &[u8], s: S) -> Result<S::Ok, S::Error> {
+        s.serialize_str(&BASE64.encode(bytes))
+    }
+
+    pub fn deserialize<'de, D: Deserializer<'de>>(d: D) -> Result<Vec<u8>, D::Error> {
+        let text = String::deserialize(d)?;
+        BASE64
+            .decode(text.as_bytes())
+            .map_err(|_| D::Error::custom("a message is not valid base64"))
+    }
+
+    pub mod option {
+        use serde::{Deserialize, Deserializer, Serializer};
+
+        #[expect(clippy::ref_option, reason = "the signature serde calls")]
+        pub fn serialize<S: Serializer>(bytes: &Option<Vec<u8>>, s: S) -> Result<S::Ok, S::Error> {
+            match bytes {
+                Some(b) => super::serialize(b, s),
+                None => s.serialize_none(),
+            }
+        }
+
+        pub fn deserialize<'de, D: Deserializer<'de>>(d: D) -> Result<Option<Vec<u8>>, D::Error> {
+            #[derive(Deserialize)]
+            struct Wrap(#[serde(with = "super")] Vec<u8>);
+            Ok(Option::<Wrap>::deserialize(d)?.map(|Wrap(b)| b))
+        }
+    }
+}
+
 /// Method names.
 pub mod method {
     /// Describe the instance.
@@ -244,7 +280,7 @@ pub struct InterceptStatus {
     #[serde(flatten)]
     pub settings: InterceptSettingsParams,
     /// How many items are held.
-    pub pending: usize,
+    pub pending: u64,
 }
 
 /// A held item, without its bytes.
@@ -266,7 +302,7 @@ pub struct PendingSummary {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub status: Option<u16>,
     /// Size of the held message, in bytes.
-    pub size: usize,
+    pub size: u64,
     /// How long it has been held, in milliseconds.
     pub age_ms: u64,
 }
@@ -277,8 +313,9 @@ pub struct PendingItem {
     /// The summary.
     #[serde(flatten)]
     pub summary: PendingSummary,
-    /// The exact bytes that would be sent, base64-encoded (RFC 4648).
-    pub raw: String,
+    /// The exact bytes that would be sent.
+    #[serde(with = "b64")]
+    pub raw: Vec<u8>,
 }
 
 /// Parameters naming one held item.
@@ -295,16 +332,16 @@ pub struct ItemParams {
 pub struct ForwardParams {
     /// The item ID.
     pub id: u64,
-    /// Replacement bytes, base64-encoded, sent exactly. Absent: unchanged.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub raw: Option<String>,
+    /// Replacement bytes, sent exactly. Absent: unchanged.
+    #[serde(default, with = "b64::option", skip_serializing_if = "Option::is_none")]
+    pub raw: Option<Vec<u8>>,
 }
 
 /// Result of `intercept.forward_all`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ForwardAllResult {
     /// How many items were forwarded.
-    pub forwarded: usize,
+    pub forwarded: u64,
 }
 
 /// One scope rule. Every criterion set must match.
@@ -342,7 +379,7 @@ pub struct ScopeRules {
 #[serde(deny_unknown_fields)]
 pub struct ScopeRemoveParams {
     /// The rule's index in `rules`, from 0.
-    pub index: usize,
+    pub index: u64,
 }
 
 /// Parameters of `scope.test`.
@@ -449,25 +486,28 @@ pub struct HistoryPage {
     pub items: Vec<HistorySummary>,
 }
 
-/// Result of `history.show`. Messages are base64-encoded (RFC 4648).
+/// Result of `history.show`. Messages are base64-encoded (RFC 4648) on the
+/// JSON wire.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct HistoryItem {
     /// The summary.
     #[serde(flatten)]
     pub summary: HistorySummary,
     /// The request exactly as received.
-    pub received: String,
+    #[serde(with = "b64")]
+    pub received: Vec<u8>,
     /// The bytes forwarded upstream.
-    pub forwarded: String,
+    #[serde(with = "b64")]
+    pub forwarded: Vec<u8>,
     /// Interim (1xx) responses, concatenated.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub interim: Option<String>,
+    #[serde(default, with = "b64::option", skip_serializing_if = "Option::is_none")]
+    pub interim: Option<Vec<u8>>,
     /// The response exactly as received, if one arrived.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub response: Option<String>,
+    #[serde(default, with = "b64::option", skip_serializing_if = "Option::is_none")]
+    pub response: Option<Vec<u8>>,
     /// The bytes sent to the client instead, when the user edited them.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub delivered: Option<String>,
+    #[serde(default, with = "b64::option", skip_serializing_if = "Option::is_none")]
+    pub delivered: Option<Vec<u8>>,
 }
 
 /// Where a repeater tab sends, set apart from its request's `Host` header.
@@ -540,9 +580,9 @@ pub struct RepeaterTab {
     pub target: RepeaterTarget,
     /// Its helpers.
     pub options: RepeaterOptions,
-    /// The request, base64-encoded; left out of `repeater.list`.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub request: Option<String>,
+    /// The request, left out of `repeater.list`.
+    #[serde(default, with = "b64::option", skip_serializing_if = "Option::is_none")]
+    pub request: Option<Vec<u8>>,
 }
 
 /// Result of `repeater.list`.
@@ -567,9 +607,9 @@ pub struct RepeaterNewParams {
     /// Where to send.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub target: Option<RepeaterTarget>,
-    /// The request, base64-encoded.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub request: Option<String>,
+    /// The request.
+    #[serde(default, with = "b64::option", skip_serializing_if = "Option::is_none")]
+    pub request: Option<Vec<u8>>,
     /// The helpers; all off by default.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub options: Option<RepeaterOptions>,
@@ -587,9 +627,9 @@ pub struct RepeaterUpdateParams {
     /// A new target.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub target: Option<RepeaterTarget>,
-    /// A new request, base64-encoded.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub request: Option<String>,
+    /// A new request.
+    #[serde(default, with = "b64::option", skip_serializing_if = "Option::is_none")]
+    pub request: Option<Vec<u8>>,
     /// New helpers.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub options: Option<RepeaterOptions>,
@@ -658,16 +698,18 @@ pub struct RepeaterSendSummary {
     pub timings: RepeaterTimings,
 }
 
-/// A request sent from a tab, with its bytes (base64-encoded).
+/// A request sent from a tab, with its bytes.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct RepeaterSendItem {
     /// The summary.
     #[serde(flatten)]
     pub summary: RepeaterSendSummary,
     /// The bytes sent.
-    pub request: String,
+    #[serde(with = "b64")]
+    pub request: Vec<u8>,
     /// Every byte received, interim responses included.
-    pub response: String,
+    #[serde(with = "b64")]
+    pub response: Vec<u8>,
 }
 
 /// Result of `repeater.send`.
@@ -705,8 +747,9 @@ pub enum MessageKind {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct MessageParseParams {
-    /// The message, base64-encoded.
-    pub raw: String,
+    /// The message.
+    #[serde(with = "b64")]
+    pub raw: Vec<u8>,
     /// What it is.
     pub kind: MessageKind,
 }
@@ -909,7 +952,8 @@ fn example_tab(request: bool) -> RepeaterTab {
             tls: true,
         },
         options: RepeaterOptions::default(),
-        request: request.then(|| "R0VUIC9hcGkvaXRlbXM/cGFnZT0yIEhUVFAvMS4xDQo…".to_owned()),
+        request: request
+            .then(|| b"GET /api/items?page=2 HTTP/1.1\r\nHost: example.com\r\n\r\n".to_vec()),
     }
 }
 
@@ -1075,7 +1119,8 @@ pub const METHODS: &[MessageDoc] = &[
         result: || {
             to_value(&PendingItem {
                 summary: example_summary(),
-                raw: "UE9TVCAvYXBpL2xvZ2luIEhUVFAvMS4xDQo…".to_owned(),
+                raw: b"POST /api/login HTTP/1.1\r\nHost: example.com\r\nContent-Length: 0\r\n\r\n"
+                    .to_vec(),
             })
         },
         errors: NOT_FOUND,
@@ -1087,13 +1132,16 @@ pub const METHODS: &[MessageDoc] = &[
         params: || {
             to_value(&ForwardParams {
                 id: 7,
-                raw: Some("UE9TVCAvYXBpL2xvZ2luIEhUVFAvMS4xDQo…".to_owned()),
+                raw: Some(
+                    b"POST /api/login HTTP/1.1\r\nHost: example.com\r\nContent-Length: 0\r\n\r\n"
+                        .to_vec(),
+                ),
             })
         },
         result: || json!({}),
         errors: &[
             (-32001, "no held item has this ID (resolved or timed out)"),
-            (-32602, "`raw` is not valid base64"),
+            (-32602, "a message is not valid base64"),
         ],
     },
     MessageDoc {
@@ -1146,7 +1194,7 @@ pub const METHODS: &[MessageDoc] = &[
                   editors: nothing is sent, and no project is needed.",
         params: || {
             to_value(&MessageParseParams {
-                raw: "UE9TVCAvbG9naW4gSFRUUC8xLjENCkhvc3QgOiBhLnRlc3QNCg0K".to_owned(),
+                raw: b"POST /login HTTP/1.1\r\nHost : a.test\r\n\r\n".to_vec(),
                 kind: MessageKind::Request,
             })
         },
@@ -1170,7 +1218,7 @@ pub const METHODS: &[MessageDoc] = &[
             })
         },
         errors: &[
-            (-32602, "`raw` is not valid base64"),
+            (-32602, "a message is not valid base64"),
             (-32602, "the head is larger than Hiccup reads"),
         ],
     },
@@ -1181,10 +1229,10 @@ pub const METHODS: &[MessageDoc] = &[
         result: || {
             to_value(&HistoryItem {
                 summary: example_history(),
-                received: "R0VUIC9hcGkvaXRlbXM/cGFnZT0yIEhUVFAvMS4xDQo…".to_owned(),
-                forwarded: "R0VUIC9hcGkvaXRlbXM/cGFnZT0yIEhUVFAvMS4xDQo…".to_owned(),
+                received: b"GET /api/items?page=2 HTTP/1.1\r\nHost: example.com\r\n\r\n".to_vec(),
+                forwarded: b"GET /api/items?page=2 HTTP/1.1\r\nHost: example.com\r\n\r\n".to_vec(),
                 interim: None,
-                response: Some("SFRUUC8xLjEgMjAwIE9LDQo…".to_owned()),
+                response: Some(b"HTTP/1.1 200 OK\r\nContent-Length: 2\r\n\r\nok".to_vec()),
                 delivered: None,
             })
         },
@@ -1219,7 +1267,7 @@ pub const METHODS: &[MessageDoc] = &[
                 -32602,
                 "`target` and `request` are needed without `from_history`",
             ),
-            (-32602, "`request` is not valid base64"),
+            (-32602, "a message is not valid base64"),
         ],
     },
     MessageDoc {
@@ -1249,7 +1297,7 @@ pub const METHODS: &[MessageDoc] = &[
         errors: &[
             NO_PROJECT,
             NO_TAB,
-            (-32602, "`request` is not valid base64"),
+            (-32602, "a message is not valid base64"),
         ],
     },
     MessageDoc {
@@ -1269,8 +1317,9 @@ pub const METHODS: &[MessageDoc] = &[
             to_value(&RepeaterSent {
                 sends: vec![RepeaterSendItem {
                     summary: example_send(),
-                    request: "R0VUIC9hcGkvaXRlbXM/cGFnZT0yIEhUVFAvMS4xDQo…".to_owned(),
-                    response: "SFRUUC8xLjEgMjAwIE9LDQo…".to_owned(),
+                    request: b"GET /api/items?page=2 HTTP/1.1\r\nHost: example.com\r\n\r\n"
+                        .to_vec(),
+                    response: b"HTTP/1.1 200 OK\r\nContent-Length: 2\r\n\r\nok".to_vec(),
                 }],
             })
         },
@@ -1300,8 +1349,8 @@ pub const METHODS: &[MessageDoc] = &[
         result: || {
             to_value(&RepeaterSendItem {
                 summary: example_send(),
-                request: "R0VUIC9hcGkvaXRlbXM/cGFnZT0yIEhUVFAvMS4xDQo…".to_owned(),
-                response: "SFRUUC8xLjEgMjAwIE9LDQo…".to_owned(),
+                request: b"GET /api/items?page=2 HTTP/1.1\r\nHost: example.com\r\n\r\n".to_vec(),
+                response: b"HTTP/1.1 200 OK\r\nContent-Length: 2\r\n\r\nok".to_vec(),
             })
         },
         errors: &[NO_PROJECT, (-32602, "nothing was sent with this ID")],
@@ -1534,8 +1583,8 @@ mod tests {
         // Results whose fields may be left out read back as written.
         let item = to_value(&HistoryItem {
             summary: example_history(),
-            received: String::new(),
-            forwarded: String::new(),
+            received: Vec::new(),
+            forwarded: Vec::new(),
             interim: None,
             response: None,
             delivered: None,

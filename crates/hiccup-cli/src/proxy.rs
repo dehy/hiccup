@@ -317,7 +317,7 @@ fn foreground(args: &StartArgs, globals: &Globals) -> ExitCode {
     let params = args.params(&config);
     instance::host(globals, |hosted: Hosted| {
         Box::pin(async move {
-            let result = match hosted.instance.start_proxy(params).await {
+            let result = match hosted.instance.proxy_start(params).await {
                 Ok(r) => r,
                 Err(e) => {
                     eprintln!("hiccup: {}", e.message);

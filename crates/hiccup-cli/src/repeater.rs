@@ -20,7 +20,6 @@ use hiccup_proxy::{AbsoluteTarget, Authority};
 use serde_json::Value;
 
 use crate::Globals;
-use crate::history::decode;
 use crate::instance::{self, call_method, to_value};
 use crate::intercept::{
     edit_in_editor, editor, escape, for_stdout, introduces_bare_lf, read_input,
@@ -277,7 +276,7 @@ fn new(args: &NewArgs, globals: &Globals) -> ExitCode {
         let Some(request) = request_from(args.file.as_deref()) else {
             return ExitCode::FAILURE;
         };
-        Some(data_encoding::BASE64.encode(&request))
+        Some(request)
     };
     let params = RepeaterNewParams {
         from_history: args.from_history,
@@ -344,7 +343,7 @@ fn fetch(globals: &Globals, tab: u64) -> Option<(RepeaterTab, Vec<u8>)> {
     let params = to_value(&ItemParams { id: tab });
     let value = instance::request(globals, method::REPEATER_SHOW, params)?;
     let tab: RepeaterTab = serde_json::from_value(value).expect("typed");
-    let request = decode(tab.request.as_deref().unwrap_or_default());
+    let request = tab.request.clone().unwrap_or_default();
     Some((tab, request))
 }
 
@@ -418,7 +417,7 @@ fn edit(args: &EditArgs, globals: &Globals) -> ExitCode {
             eprintln!("hiccup: the request is empty; the tab is unchanged");
             return ExitCode::FAILURE;
         }
-        params.request = Some(data_encoding::BASE64.encode(&edited));
+        params.request = Some(edited);
     }
     call_method(globals, method::REPEATER_UPDATE, to_value(&params), |_| {
         println!("Saved.");
@@ -434,7 +433,7 @@ fn report(value: Value, raw_out: Option<&Path>, json: bool) -> ExitCode {
         eprintln!("hiccup: the instance sent nothing back");
         return ExitCode::FAILURE;
     };
-    let response = decode(&last.response);
+    let response = last.response.clone();
     if let Some(path) = raw_out
         && let Err(e) = std::fs::write(path, &response)
     {
@@ -531,7 +530,7 @@ pub fn one_shot(args: &OneShotArgs, globals: &Globals) -> ExitCode {
         instance.open_project(&dir.path().join("send.hiccup"))?;
         let params = RepeaterNewParams {
             target: Some(args.target.clone()),
-            request: Some(data_encoding::BASE64.encode(&request)),
+            request: Some(request),
             options: Some(args.helpers.options()),
             ..RepeaterNewParams::default()
         };

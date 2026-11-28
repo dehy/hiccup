@@ -12,9 +12,10 @@ use std::time::{SystemTime, UNIX_EPOCH};
 use hiccup_control::api::{
     ExchangeRequestEvent, ExchangeResponseEvent, ForwardAllResult, ForwardParams, HistoryItem,
     HistoryListParams, HistoryPage, HistoryRecordedEvent, HistorySummary, InstanceInfo,
-    InterceptResolvedEvent, InterceptSettingsParams, InterceptStatus, ItemParams, PendingItem,
-    PendingSummary, ProxyStartParams, ProxyStartResult, ProxyStatus, ScopeRemoveParams,
-    ScopeRuleParams, ScopeRules, ScopeTestParams, ScopeTestResult, method, notification,
+    InterceptResolvedEvent, InterceptSettingsParams, InterceptStatus, ItemParams,
+    MessageParseParams, MessageView, PendingItem, PendingSummary, ProxyStartParams,
+    ProxyStartResult, ProxyStatus, ScopeRemoveParams, ScopeRuleParams, ScopeRules, ScopeTestParams,
+    ScopeTestResult, method, notification,
 };
 use hiccup_control::{API_VERSION, BoxFuture, ErrorCode, Handler, Notifier, RpcError};
 use hiccup_proxy::{
@@ -148,9 +149,8 @@ impl Instance {
         self.proxy_running.subscribe()
     }
 
-    /// Describes the instance.
-    #[must_use]
-    pub fn info(&self) -> InstanceInfo {
+    /// `instance.info`: describes the instance.
+    pub async fn instance_info(&self) -> InstanceInfo {
         InstanceInfo {
             name: self.name.clone(),
             pid: std::process::id(),
@@ -161,12 +161,26 @@ impl Instance {
         }
     }
 
-    /// Starts the proxy.
+    /// `instance.shutdown`: stops the proxy, then the instance, after
+    /// returning (so that a caller over the control API gets its answer).
+    pub async fn instance_shutdown(&self) {
+        let shutdown = self.shutdown.clone();
+        let proxy = self.proxy.lock().await.take();
+        tokio::spawn(async move {
+            if let Some(proxy) = proxy {
+                proxy.stop.cancel();
+                let _ = proxy.task.await;
+            }
+            shutdown.cancel();
+        });
+    }
+
+    /// `proxy.start`: starts the proxy.
     ///
     /// # Errors
     ///
     /// See the `proxy.start` method in `docs/control-api.md`.
-    pub async fn start_proxy(
+    pub async fn proxy_start(
         &self,
         params: ProxyStartParams,
     ) -> Result<ProxyStartResult, RpcError> {
@@ -246,7 +260,7 @@ impl Instance {
     /// # Errors
     ///
     /// Fails if the proxy is not running.
-    pub async fn stop_proxy(&self) -> Result<ProxyStatus, RpcError> {
+    pub async fn proxy_stop(&self) -> Result<ProxyStatus, RpcError> {
         let Some(proxy) = self.proxy.lock().await.take() else {
             return Err(RpcError::new(
                 ErrorCode::InvalidState,
@@ -261,7 +275,7 @@ impl Instance {
         Ok(ProxyStatus::default())
     }
 
-    /// Describes the proxy.
+    /// `proxy.status`: describes the proxy.
     pub async fn proxy_status(&self) -> ProxyStatus {
         self.proxy
             .lock()
@@ -276,25 +290,73 @@ impl Instance {
         &self.intercept
     }
 
-    fn intercept_status(&self) -> InterceptStatus {
+    /// `intercept.status`: the intercept settings.
+    pub async fn intercept_status(&self) -> InterceptStatus {
         InterceptStatus {
             settings: crate::params::intercept_params(&self.intercept.settings()),
-            pending: self.intercept.list().len(),
+            pending: self.intercept.list().len() as u64,
         }
     }
 
-    fn set_intercept(&self, params: &InterceptSettingsParams) -> Result<InterceptStatus, RpcError> {
+    /// `intercept.set`: changes the intercept settings.
+    ///
+    /// # Errors
+    ///
+    /// See the `intercept.set` method in `docs/control-api.md`.
+    pub async fn intercept_set(
+        &self,
+        params: InterceptSettingsParams,
+    ) -> Result<InterceptStatus, RpcError> {
         self.intercept
-            .set(crate::params::intercept_settings(params)?);
-        Ok(self.intercept_status())
+            .set(crate::params::intercept_settings(&params)?);
+        Ok(self.intercept_status().await)
     }
 
-    fn pending_item(&self, id: u64) -> Result<PendingItem, RpcError> {
+    /// `intercept.list`: the held items, oldest first.
+    pub async fn intercept_list(&self) -> Vec<PendingSummary> {
+        self.intercept.list().iter().map(summary).collect()
+    }
+
+    /// `intercept.show`: a held item, with its bytes.
+    ///
+    /// # Errors
+    ///
+    /// Fails if no item has this ID.
+    pub async fn intercept_show(&self, id: u64) -> Result<PendingItem, RpcError> {
         let item = self.intercept.get(id).ok_or_else(|| not_found(id))?;
         Ok(PendingItem {
             summary: summary(&item),
-            raw: data_encoding::BASE64.encode(&item.raw),
+            raw: item.raw.to_vec(),
         })
+    }
+
+    /// `intercept.forward`: forwards a held item, edited or not.
+    ///
+    /// # Errors
+    ///
+    /// Fails if no item has this ID.
+    pub async fn intercept_forward(&self, params: ForwardParams) -> Result<(), RpcError> {
+        let verdict = match params.raw {
+            None => Verdict::Forward,
+            Some(raw) => Verdict::ForwardEdited(raw.into()),
+        };
+        self.resolve(params.id, verdict)
+    }
+
+    /// `intercept.drop`: drops a held item.
+    ///
+    /// # Errors
+    ///
+    /// Fails if no item has this ID.
+    pub async fn intercept_drop(&self, id: u64) -> Result<(), RpcError> {
+        self.resolve(id, Verdict::Drop)
+    }
+
+    /// `intercept.forward_all`: forwards every held item unchanged.
+    pub async fn intercept_forward_all(&self) -> ForwardAllResult {
+        ForwardAllResult {
+            forwarded: self.intercept.forward_all() as u64,
+        }
     }
 
     fn scope_rules(scope: &Scope) -> ScopeRules {
@@ -307,15 +369,31 @@ impl Instance {
         }
     }
 
-    fn add_scope_rule(&self, params: &ScopeRuleParams) -> Result<ScopeRules, RpcError> {
-        let rule = crate::params::scope_rule(params)?;
+    /// `scope.list`: the scope rules.
+    pub async fn scope_list(&self) -> ScopeRules {
+        Self::scope_rules(&self.intercept.scope())
+    }
+
+    /// `scope.add`: adds a scope rule.
+    ///
+    /// # Errors
+    ///
+    /// See the `scope.add` method in `docs/control-api.md`.
+    pub async fn scope_add(&self, params: ScopeRuleParams) -> Result<ScopeRules, RpcError> {
+        let rule = crate::params::scope_rule(&params)?;
         Ok(self.intercept.update_scope(|scope| {
             scope.rules.push(rule);
             Self::scope_rules(scope)
         }))
     }
 
-    fn remove_scope_rule(&self, index: usize) -> Result<ScopeRules, RpcError> {
+    /// `scope.remove`: removes the scope rule at `index`.
+    ///
+    /// # Errors
+    ///
+    /// Fails if there is no rule at `index`.
+    pub async fn scope_remove(&self, index: u64) -> Result<ScopeRules, RpcError> {
+        let index = usize::try_from(index).unwrap_or(usize::MAX);
         self.intercept.update_scope(|scope| {
             if index >= scope.rules.len() {
                 return Err(RpcError::invalid_params(format!(
@@ -328,7 +406,12 @@ impl Instance {
         })
     }
 
-    fn test_scope(&self, url: &str) -> Result<ScopeTestResult, RpcError> {
+    /// `scope.test`: whether `url` is in scope.
+    ///
+    /// # Errors
+    ///
+    /// Fails if `url` is not an `http://` or `https://` URL.
+    pub async fn scope_test(&self, url: &str) -> Result<ScopeTestResult, RpcError> {
         let (https, target) = AbsoluteTarget::parse_url(url.as_bytes()).map_err(|_| {
             RpcError::invalid_params(format!("{url:?} is not an http:// or https:// URL"))
         })?;
@@ -342,29 +425,15 @@ impl Instance {
         Ok(ScopeTestResult { in_scope })
     }
 
-    fn forward(&self, params: ForwardParams) -> Result<Value, RpcError> {
-        let verdict = match params.raw {
-            None => Verdict::Forward,
-            Some(raw) => Verdict::ForwardEdited(
-                data_encoding::BASE64
-                    .decode(raw.as_bytes())
-                    .map_err(|e| RpcError::invalid_params(format!("invalid base64 in `raw`: {e}")))?
-                    .into(),
-            ),
-        };
-        self.resolve(params.id, verdict)
-    }
-
-    fn resolve(&self, id: u64, verdict: Verdict) -> Result<Value, RpcError> {
+    fn resolve(&self, id: u64, verdict: Verdict) -> Result<(), RpcError> {
         self.intercept
             .resolve(id, verdict)
-            .map_err(|InterceptError::NotFound(id)| not_found(id))?;
-        Ok(serde_json::json!({}))
+            .map_err(|InterceptError::NotFound(id)| not_found(id))
     }
 
     /// Stops the proxy if it runs, then cancels [`shutdown_token`](Self::shutdown_token).
     pub async fn shutdown(&self) {
-        let _ = self.stop_proxy().await;
+        let _ = self.proxy_stop().await;
         // The proxy is stopped: write what it recorded.
         if let Some(project) = self.project.get().cloned() {
             let _ = tokio::task::spawn_blocking(move || project.close()).await;
@@ -381,7 +450,12 @@ impl Instance {
         })
     }
 
-    async fn history_list(&self, params: HistoryListParams) -> Result<HistoryPage, RpcError> {
+    /// `history.list`: recorded exchanges, newest first.
+    ///
+    /// # Errors
+    ///
+    /// See the `history.list` method in `docs/control-api.md`.
+    pub async fn history_list(&self, params: HistoryListParams) -> Result<HistoryPage, RpcError> {
         let limit = params.limit.unwrap_or(100);
         if limit > 1000 {
             return Err(RpcError::invalid_params("`limit` is above 1000"));
@@ -409,21 +483,34 @@ impl Instance {
         })
     }
 
-    async fn history_show(&self, id: u64) -> Result<HistoryItem, RpcError> {
+    /// `history.show`: a recorded exchange, with its bytes.
+    ///
+    /// # Errors
+    ///
+    /// Fails if no project is open or no exchange has this ID.
+    pub async fn history_show(&self, id: u64) -> Result<HistoryItem, RpcError> {
         let store = self.project()?.store.clone();
         let key = i64::try_from(id).unwrap_or(-1);
         let record = blocking(move || store.lock().expect("not poisoned").get(key))
             .await?
             .ok_or_else(|| RpcError::invalid_params(format!("no recorded exchange {id}")))?;
-        let b64 = |b: &[u8]| data_encoding::BASE64.encode(b);
         Ok(HistoryItem {
             summary: history_summary(&record.summary),
-            received: b64(&record.received),
-            forwarded: b64(&record.forwarded),
-            interim: (!record.interim.is_empty()).then(|| b64(&record.interim)),
-            response: record.response.as_deref().map(b64),
-            delivered: record.delivered.as_deref().map(b64),
+            received: record.received.to_vec(),
+            forwarded: record.forwarded.to_vec(),
+            interim: (!record.interim.is_empty()).then(|| record.interim.to_vec()),
+            response: record.response.as_deref().map(<[u8]>::to_vec),
+            delivered: record.delivered.as_deref().map(<[u8]>::to_vec),
         })
+    }
+
+    /// `message.parse`: where the parts of a message are.
+    ///
+    /// # Errors
+    ///
+    /// Fails if the head is larger than Hiccup reads.
+    pub async fn message_parse(&self, params: MessageParseParams) -> Result<MessageView, RpcError> {
+        crate::message::parse(&params)
     }
 }
 
@@ -434,82 +521,54 @@ impl Handler for Instance {
         params: Value,
     ) -> BoxFuture<'a, Result<Value, RpcError>> {
         Box::pin(async move {
+            let done = || reply(&serde_json::json!({}));
             match method {
-                method::INSTANCE_INFO => reply(&self.info()),
+                method::INSTANCE_INFO => reply(&self.instance_info().await),
                 method::INSTANCE_SHUTDOWN => {
-                    // Answer before the connection closes.
-                    let shutdown = self.shutdown.clone();
-                    let proxy = self.proxy.lock().await.take();
-                    tokio::spawn(async move {
-                        if let Some(proxy) = proxy {
-                            proxy.stop.cancel();
-                            let _ = proxy.task.await;
-                        }
-                        shutdown.cancel();
-                    });
-                    reply(&serde_json::json!({}))
+                    self.instance_shutdown().await;
+                    done()
                 }
-                method::PROXY_START => reply(&self.start_proxy(parse(params)?).await?),
-                method::PROXY_STOP => reply(&self.stop_proxy().await?),
+                method::PROXY_START => reply(&self.proxy_start(parse(params)?).await?),
+                method::PROXY_STOP => reply(&self.proxy_stop().await?),
                 method::PROXY_STATUS => reply(&self.proxy_status().await),
-                method::INTERCEPT_STATUS => reply(&self.intercept_status()),
-                method::INTERCEPT_SET => reply(&self.set_intercept(&parse(params)?)?),
-                method::INTERCEPT_LIST => reply(
-                    &self
-                        .intercept
-                        .list()
-                        .iter()
-                        .map(summary)
-                        .collect::<Vec<_>>(),
-                ),
-                method::INTERCEPT_SHOW => {
-                    let ItemParams { id } = parse(params)?;
-                    reply(&self.pending_item(id)?)
+                method::INTERCEPT_STATUS => reply(&self.intercept_status().await),
+                method::INTERCEPT_SET => reply(&self.intercept_set(parse(params)?).await?),
+                method::INTERCEPT_LIST => reply(&self.intercept_list().await),
+                method::INTERCEPT_SHOW => reply(&self.intercept_show(id(params)?).await?),
+                method::INTERCEPT_FORWARD => {
+                    self.intercept_forward(parse(params)?).await?;
+                    done()
                 }
-                method::INTERCEPT_FORWARD => self.forward(parse(params)?),
                 method::INTERCEPT_DROP => {
-                    let ItemParams { id } = parse(params)?;
-                    self.resolve(id, Verdict::Drop)
+                    self.intercept_drop(id(params)?).await?;
+                    done()
                 }
-                method::INTERCEPT_FORWARD_ALL => reply(&ForwardAllResult {
-                    forwarded: self.intercept.forward_all(),
-                }),
+                method::INTERCEPT_FORWARD_ALL => reply(&self.intercept_forward_all().await),
                 method::HISTORY_LIST => reply(&self.history_list(parse(params)?).await?),
-                method::MESSAGE_PARSE => reply(&crate::message::parse(&parse(params)?)?),
-                method::HISTORY_SHOW => {
-                    let ItemParams { id } = parse(params)?;
-                    reply(&self.history_show(id).await?)
-                }
+                method::HISTORY_SHOW => reply(&self.history_show(id(params)?).await?),
+                method::MESSAGE_PARSE => reply(&self.message_parse(parse(params)?).await?),
                 method::REPEATER_LIST => reply(&self.repeater_list().await?),
                 method::REPEATER_NEW => reply(&self.repeater_new(parse(params)?).await?),
-                method::REPEATER_SHOW => {
-                    let ItemParams { id } = parse(params)?;
-                    reply(&self.repeater_show(id).await?)
-                }
+                method::REPEATER_SHOW => reply(&self.repeater_show(id(params)?).await?),
                 method::REPEATER_UPDATE => reply(&self.repeater_update(parse(params)?).await?),
                 method::REPEATER_CLOSE => {
-                    let ItemParams { id } = parse(params)?;
-                    self.repeater_close(id).await?;
-                    reply(&serde_json::json!({}))
+                    self.repeater_close(id(params)?).await?;
+                    done()
                 }
-                method::REPEATER_SEND => {
-                    let ItemParams { id } = parse(params)?;
-                    reply(&self.repeater_send(id).await?)
-                }
+                method::REPEATER_SEND => reply(&self.repeater_send(id(params)?).await?),
                 method::REPEATER_HISTORY => reply(&self.repeater_history(parse(params)?).await?),
                 method::REPEATER_HISTORY_SHOW => {
-                    let ItemParams { id } = parse(params)?;
-                    reply(&self.repeater_history_show(id).await?)
+                    reply(&self.repeater_history_show(id(params)?).await?)
                 }
-                method::SCOPE_LIST => reply(&Self::scope_rules(&self.intercept.scope())),
-                method::SCOPE_ADD => reply(&self.add_scope_rule(&parse(params)?)?),
+                method::SCOPE_LIST => reply(&self.scope_list().await),
+                method::SCOPE_ADD => reply(&self.scope_add(parse(params)?).await?),
                 method::SCOPE_REMOVE => {
                     let ScopeRemoveParams { index } = parse(params)?;
-                    reply(&self.remove_scope_rule(index)?)
+                    reply(&self.scope_remove(index).await?)
                 }
                 method::SCOPE_TEST => {
                     let ScopeTestParams { url } = parse(params)?;
-                    reply(&self.test_scope(&url)?)
+                    reply(&self.scope_test(&url).await?)
                 }
                 _ => Err(RpcError::new(
                     ErrorCode::MethodNotFound,
@@ -598,9 +657,14 @@ fn summary(item: &Pending) -> PendingSummary {
         method: item.method.clone(),
         target: item.target.clone(),
         status: item.status,
-        size: item.raw.len(),
+        size: item.raw.len() as u64,
         age_ms: u64::try_from(item.since.elapsed().as_millis()).unwrap_or(u64::MAX),
     }
+}
+
+/// The `id` of methods that take [`ItemParams`].
+fn id(params: Value) -> Result<u64, RpcError> {
+    parse::<ItemParams>(params).map(|p| p.id)
 }
 
 fn parse<T: DeserializeOwned>(params: Value) -> Result<T, RpcError> {
