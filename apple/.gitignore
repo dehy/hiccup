@@ -1,0 +1,7 @@
+# Built by scripts/build-apple.sh
+/build/
+/Sources/Hiccup/*.swift
+# SwiftPM
+/.build/
+/.swiftpm/
+Package.resolved

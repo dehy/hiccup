@@ -12,6 +12,9 @@
 //! - [`Client`]: calls an instance's methods.
 //! - [`api`]: the methods, their parameters and results.
 
+#[cfg(feature = "uniffi")]
+uniffi::setup_scaffolding!();
+
 pub mod api;
 mod client;
 mod protocol;

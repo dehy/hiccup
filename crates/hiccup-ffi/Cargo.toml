@@ -1,0 +1,37 @@
+[package]
+name = "hiccup-ffi"
+description = "Swift and C# bindings to the Hiccup core (UniFFI)"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+publish.workspace = true
+
+[lib]
+# staticlib for the XCFramework, cdylib for bindgen and C#, lib for tests.
+crate-type = ["lib", "staticlib", "cdylib"]
+
+[[bin]]
+name = "uniffi-bindgen"
+path = "uniffi-bindgen.rs"
+required-features = ["bindgen"]
+
+[features]
+# The `uniffi-bindgen` tool that generates the Swift and C# code.
+bindgen = ["uniffi/cli"]
+
+[dependencies]
+hiccup-control = { workspace = true, features = ["uniffi"] }
+hiccup-core.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+tokio.workspace = true
+uniffi.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true
+
+[lints]
+workspace = true

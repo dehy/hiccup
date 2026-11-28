@@ -129,6 +129,7 @@ pub mod notification {
 }
 
 /// Result of `instance.info`.
+#[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct InstanceInfo {
     /// The instance name.
@@ -148,6 +149,7 @@ pub struct InstanceInfo {
 
 /// A per-host rule: `host` is a pattern (`example.com`, `*.example.com` or
 /// `*`).
+#[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct HostRule {
     /// Host pattern.
@@ -157,6 +159,7 @@ pub struct HostRule {
 }
 
 /// A client certificate rule.
+#[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ClientCertRule {
     /// Host pattern.
@@ -169,32 +172,43 @@ pub struct ClientCertRule {
 }
 
 /// Parameters of `proxy.start`. Every field is optional.
+#[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct ProxyStartParams {
     /// Addresses to listen on. Default: `["127.0.0.1:8080"]`.
+    // Required in the bindings: UniFFI cannot spell the default address.
     pub listen: Vec<String>,
     /// Host patterns whose HTTPS is relayed without interception.
+    #[cfg_attr(feature = "uniffi", uniffi(default))]
     pub tls_passthrough: Vec<String>,
     /// Verify upstream certificates against the OS trust store. Default `true`.
+    #[cfg_attr(feature = "uniffi", uniffi(default = true))]
     pub verify_upstream: bool,
     /// Lowest upstream TLS version, `"1.2"` or `"1.3"`. Default `"1.2"`.
     #[serde(skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "uniffi", uniffi(default))]
     pub upstream_tls_min: Option<String>,
     /// Highest upstream TLS version, `"1.2"` or `"1.3"`. Default `"1.3"`.
     #[serde(skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "uniffi", uniffi(default))]
     pub upstream_tls_max: Option<String>,
     /// SNI overrides: `value` is the server name.
+    #[cfg_attr(feature = "uniffi", uniffi(default))]
     pub upstream_sni: Vec<HostRule>,
     /// DNS overrides: `value` is an IP address.
+    #[cfg_attr(feature = "uniffi", uniffi(default))]
     pub resolve: Vec<HostRule>,
     /// Client certificates presented to matching hosts.
+    #[cfg_attr(feature = "uniffi", uniffi(default))]
     pub client_certs: Vec<ClientCertRule>,
     /// Upstream connect timeout, in milliseconds. Default 10000.
     #[serde(skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "uniffi", uniffi(default))]
     pub connect_timeout_ms: Option<u64>,
     /// Read timeout, in milliseconds. Default 60000.
     #[serde(skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "uniffi", uniffi(default))]
     pub read_timeout_ms: Option<u64>,
 }
 
@@ -216,6 +230,7 @@ impl Default for ProxyStartParams {
 }
 
 /// The proxy's state: the result of `proxy.status` and `proxy.stop`.
+#[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ProxyStatus {
     /// Whether the proxy is running.
@@ -229,6 +244,7 @@ pub struct ProxyStatus {
 }
 
 /// Result of `proxy.start`.
+#[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ProxyStartResult {
     /// The new state.
@@ -241,39 +257,50 @@ pub struct ProxyStartResult {
 
 /// Which exchanges to intercept in one direction. Every non-empty criterion
 /// must match the request.
+#[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct InterceptRulesParams {
     /// Host patterns (`example.com`, `*.example.com`, `*`); empty: any.
+    #[cfg_attr(feature = "uniffi", uniffi(default))]
     pub hosts: Vec<String>,
     /// Methods; empty: any. Matched case-insensitively.
+    #[cfg_attr(feature = "uniffi", uniffi(default))]
     pub methods: Vec<String>,
     /// A regular expression matched against the request target (path and
     /// query). Absent: any.
     #[serde(skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "uniffi", uniffi(default))]
     pub path: Option<String>,
     /// Only what is in scope (see `scope.add`).
     #[serde(skip_serializing_if = "std::ops::Not::not")]
+    #[cfg_attr(feature = "uniffi", uniffi(default))]
     pub in_scope: bool,
 }
 
 /// Parameters of `intercept.set`, and the result of `intercept.status`.
+#[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct InterceptSettingsParams {
     /// Request rules; `null` turns request interception off.
+    #[cfg_attr(feature = "uniffi", uniffi(default))]
     pub requests: Option<InterceptRulesParams>,
     /// Response rules; `null` turns response interception off.
+    #[cfg_attr(feature = "uniffi", uniffi(default))]
     pub responses: Option<InterceptRulesParams>,
     /// How long an item may wait, in milliseconds; `null`: forever.
     #[serde(skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "uniffi", uniffi(default))]
     pub timeout_ms: Option<u64>,
     /// What happens on timeout: `"forward"` (default) or `"drop"`.
     #[serde(skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "uniffi", uniffi(default))]
     pub on_timeout: Option<String>,
 }
 
 /// Result of `intercept.status` and `intercept.set`.
+#[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct InterceptStatus {
     /// The settings.
@@ -284,6 +311,7 @@ pub struct InterceptStatus {
 }
 
 /// A held item, without its bytes.
+#[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct PendingSummary {
     /// Its ID.
@@ -308,6 +336,7 @@ pub struct PendingSummary {
 }
 
 /// Result of `intercept.show`.
+#[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct PendingItem {
     /// The summary.
@@ -319,6 +348,7 @@ pub struct PendingItem {
 }
 
 /// Parameters naming one held item.
+#[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct ItemParams {
@@ -327,6 +357,7 @@ pub struct ItemParams {
 }
 
 /// Parameters of `intercept.forward`.
+#[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct ForwardParams {
@@ -334,10 +365,12 @@ pub struct ForwardParams {
     pub id: u64,
     /// Replacement bytes, sent exactly. Absent: unchanged.
     #[serde(default, with = "b64::option", skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "uniffi", uniffi(default))]
     pub raw: Option<Vec<u8>>,
 }
 
 /// Result of `intercept.forward_all`.
+#[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ForwardAllResult {
     /// How many items were forwarded.
@@ -345,29 +378,36 @@ pub struct ForwardAllResult {
 }
 
 /// One scope rule. Every criterion set must match.
+#[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct ScopeRuleParams {
     /// Excludes what the rule matches, instead of including it.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
+    #[cfg_attr(feature = "uniffi", uniffi(default))]
     pub exclude: bool,
     /// `"http"` or `"https"`. Absent: both.
     #[serde(skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "uniffi", uniffi(default))]
     pub protocol: Option<String>,
     /// A host pattern (`example.com`, `*.example.com`, `*`). Absent: any.
     #[serde(skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "uniffi", uniffi(default))]
     pub host: Option<String>,
     /// The port. Absent: any.
     #[serde(skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "uniffi", uniffi(default))]
     pub port: Option<u16>,
     /// A regular expression matched against the path and query. Absent: any.
     #[serde(skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "uniffi", uniffi(default))]
     pub path: Option<String>,
 }
 
 /// Result of `scope.list`, `scope.add` and `scope.remove`. In scope is what
 /// matches an include rule and no exclude rule; with no include rule,
 /// everything not excluded is in scope.
+#[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ScopeRules {
     /// The rules, in the order they were added.
@@ -375,6 +415,7 @@ pub struct ScopeRules {
 }
 
 /// Parameters of `scope.remove`.
+#[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct ScopeRemoveParams {
@@ -383,6 +424,7 @@ pub struct ScopeRemoveParams {
 }
 
 /// Parameters of `scope.test`.
+#[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct ScopeTestParams {
@@ -391,6 +433,7 @@ pub struct ScopeTestParams {
 }
 
 /// Result of `scope.test`.
+#[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ScopeTestResult {
     /// Whether the URL is in scope.
@@ -398,40 +441,51 @@ pub struct ScopeTestResult {
 }
 
 /// Parameters of `history.list`. Every criterion set must match.
+#[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct HistoryListParams {
     /// The host, exactly (ignoring case).
     #[serde(skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "uniffi", uniffi(default))]
     pub host: Option<String>,
     /// The request method, exactly.
     #[serde(skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "uniffi", uniffi(default))]
     pub method: Option<String>,
     /// The response status.
     #[serde(skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "uniffi", uniffi(default))]
     pub status: Option<u16>,
     /// A prefix of the response's media type: `image/` matches `image/png`.
     #[serde(skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "uniffi", uniffi(default))]
     pub mime: Option<String>,
     /// Text found in the request or the response (bytes, case-sensitive).
     #[serde(skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "uniffi", uniffi(default))]
     pub search: Option<String>,
     /// Only exchanges in scope (see `scope.add`).
     #[serde(skip_serializing_if = "std::ops::Not::not")]
+    #[cfg_attr(feature = "uniffi", uniffi(default))]
     pub in_scope: bool,
     /// Only exchanges older than this ID: the last one of the previous page.
     #[serde(skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "uniffi", uniffi(default))]
     pub before: Option<u64>,
     /// Only exchanges newer than this ID, e.g. the newest one shown, after
     /// `history.recorded`.
     #[serde(skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "uniffi", uniffi(default))]
     pub after: Option<u64>,
     /// At most this many (default 100, at most 1000).
     #[serde(skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "uniffi", uniffi(default))]
     pub limit: Option<u32>,
 }
 
 /// A recorded exchange, without its messages.
+#[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct HistorySummary {
     /// Its ID in the project: higher is newer.
@@ -480,6 +534,7 @@ pub struct HistorySummary {
 }
 
 /// Result of `history.list`.
+#[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct HistoryPage {
     /// Newest first.
@@ -488,6 +543,7 @@ pub struct HistoryPage {
 
 /// Result of `history.show`. Messages are base64-encoded (RFC 4648) on the
 /// JSON wire.
+#[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct HistoryItem {
     /// The summary.
@@ -511,6 +567,7 @@ pub struct HistoryItem {
 }
 
 /// Where a repeater tab sends, set apart from its request's `Host` header.
+#[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct RepeaterTarget {
@@ -523,6 +580,7 @@ pub struct RepeaterTarget {
 }
 
 /// Which redirects a repeater tab follows.
+#[cfg_attr(feature = "uniffi", derive(uniffi::Enum))]
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum RedirectPolicy {
@@ -541,20 +599,24 @@ fn default_max_redirects() -> u8 {
 
 /// A repeater tab's helpers. All are off by default: the bytes sent are then
 /// the request, exactly.
+#[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct RepeaterOptions {
     /// Set `Content-Length` to the length of the body (or add it).
     #[serde(default)]
+    #[cfg_attr(feature = "uniffi", uniffi(default))]
     pub update_content_length: bool,
     /// Which redirects to follow.
     #[serde(default)]
     pub redirects: RedirectPolicy,
     /// How many redirects to follow at most (default 10).
     #[serde(default = "default_max_redirects")]
+    #[cfg_attr(feature = "uniffi", uniffi(default = 10))]
     pub max_redirects: u8,
     /// Keep the connection open between sends to the same target.
     #[serde(default)]
+    #[cfg_attr(feature = "uniffi", uniffi(default))]
     pub reuse_connection: bool,
 }
 
@@ -570,6 +632,7 @@ impl Default for RepeaterOptions {
 }
 
 /// A repeater tab.
+#[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct RepeaterTab {
     /// Its ID in the project.
@@ -586,6 +649,7 @@ pub struct RepeaterTab {
 }
 
 /// Result of `repeater.list`.
+#[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct RepeaterTabs {
     /// Oldest first.
@@ -595,27 +659,34 @@ pub struct RepeaterTabs {
 /// Parameters of `repeater.new`. With `from_history`, the tab starts from
 /// that exchange (its request as forwarded, and its upstream); the other
 /// parameters, if given, win. Without it, `target` and `request` are needed.
+#[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct RepeaterNewParams {
     /// A proxy history ID (see `history.list`).
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "uniffi", uniffi(default))]
     pub from_history: Option<u64>,
     /// The name; by default, the request's method and target.
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "uniffi", uniffi(default))]
     pub name: Option<String>,
     /// Where to send.
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "uniffi", uniffi(default))]
     pub target: Option<RepeaterTarget>,
     /// The request.
     #[serde(default, with = "b64::option", skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "uniffi", uniffi(default))]
     pub request: Option<Vec<u8>>,
     /// The helpers; all off by default.
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "uniffi", uniffi(default))]
     pub options: Option<RepeaterOptions>,
 }
 
 /// Parameters of `repeater.update`: what is given changes.
+#[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct RepeaterUpdateParams {
@@ -623,19 +694,24 @@ pub struct RepeaterUpdateParams {
     pub id: u64,
     /// A new name.
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "uniffi", uniffi(default))]
     pub name: Option<String>,
     /// A new target.
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "uniffi", uniffi(default))]
     pub target: Option<RepeaterTarget>,
     /// A new request.
     #[serde(default, with = "b64::option", skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "uniffi", uniffi(default))]
     pub request: Option<Vec<u8>>,
     /// New helpers.
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "uniffi", uniffi(default))]
     pub options: Option<RepeaterOptions>,
 }
 
 /// Parameters of `repeater.history`.
+#[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct RepeaterHistoryParams {
@@ -643,14 +719,17 @@ pub struct RepeaterHistoryParams {
     pub id: u64,
     /// Only sends older than this ID: the last one of the previous page.
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "uniffi", uniffi(default))]
     pub before: Option<u64>,
     /// At most this many (default 100, at most 1000).
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "uniffi", uniffi(default))]
     pub limit: Option<u32>,
 }
 
 /// How long each step of a send took, in microseconds. A step that did not
 /// happen is left out.
+#[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct RepeaterTimings {
     /// Resolving the host name.
@@ -670,6 +749,7 @@ pub struct RepeaterTimings {
 }
 
 /// A request sent from a tab (one per redirect hop), without its bytes.
+#[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct RepeaterSendSummary {
     /// Its ID in the project: higher is newer.
@@ -699,6 +779,7 @@ pub struct RepeaterSendSummary {
 }
 
 /// A request sent from a tab, with its bytes.
+#[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct RepeaterSendItem {
     /// The summary.
@@ -713,6 +794,7 @@ pub struct RepeaterSendItem {
 }
 
 /// Result of `repeater.send`.
+#[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct RepeaterSent {
     /// The request, then one per redirect followed.
@@ -720,6 +802,7 @@ pub struct RepeaterSent {
 }
 
 /// Result of `repeater.history`.
+#[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct RepeaterHistoryPage {
     /// Newest first.
@@ -727,6 +810,7 @@ pub struct RepeaterHistoryPage {
 }
 
 /// `history.recorded`: an exchange was written to the project's history.
+#[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct HistoryRecordedEvent {
     /// Its ID in the project, as in `history.list` and `history.show`.
@@ -734,6 +818,7 @@ pub struct HistoryRecordedEvent {
 }
 
 /// Which kind of message `message.parse` reads.
+#[cfg_attr(feature = "uniffi", derive(uniffi::Enum))]
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum MessageKind {
@@ -744,17 +829,20 @@ pub enum MessageKind {
 }
 
 /// Parameters of `message.parse`.
+#[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct MessageParseParams {
     /// The message.
     #[serde(with = "b64")]
+    #[cfg_attr(feature = "uniffi", uniffi(default))]
     pub raw: Vec<u8>,
     /// What it is.
     pub kind: MessageKind,
 }
 
 /// A byte range `start..end` into the message given to `message.parse`.
+#[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ByteRange {
     /// Offset of the first byte.
@@ -764,6 +852,7 @@ pub struct ByteRange {
 }
 
 /// A header field in a [`MessageView`].
+#[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct HeaderView {
     /// The name, verbatim (with any whitespace before the colon).
@@ -775,6 +864,7 @@ pub struct HeaderView {
 }
 
 /// Something unusual in a message, e.g. `whitespace_before_colon`.
+#[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct AnomalyView {
     /// What it is, in snake case.
@@ -785,6 +875,7 @@ pub struct AnomalyView {
 
 /// Result of `message.parse`: where each part of the message is. The bytes
 /// stay with the caller.
+#[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct MessageView {
     /// The start line's parts: method, target and version (absent for
@@ -811,6 +902,7 @@ pub struct MessageView {
 
 /// `exchange.request`: a request was received, before it is held or
 /// forwarded.
+#[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ExchangeRequestEvent {
     /// Ties it to the `exchange.response` that follows.
@@ -826,6 +918,7 @@ pub struct ExchangeRequestEvent {
 }
 
 /// `exchange.response`: an exchange completed, or failed.
+#[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ExchangeResponseEvent {
     /// The `exchange.request` this completes.
@@ -845,6 +938,7 @@ pub struct ExchangeResponseEvent {
 }
 
 /// `intercept.resolved`: a held message left the queue.
+#[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct InterceptResolvedEvent {
     /// The held item's ID.
@@ -855,6 +949,7 @@ pub struct InterceptResolvedEvent {
 }
 
 /// `events.lagged`: the subscriber fell behind.
+#[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct EventsLagged {
     /// How many events it missed.
