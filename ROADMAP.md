@@ -21,12 +21,14 @@ Hiccup is a free, open source, cross-platform toolkit for web application securi
 | M0 | [Foundations](docs/roadmap/issues/m0-foundations/) | Workspace, CI, community health files | CI green on Linux, macOS, Windows | — | ✅ Done |
 | M1 | [Proxy core](docs/roadmap/issues/m1-proxy-core/) | Headless HTTP/1.1 + HTTPS MITM proxy with history, intercept and CLI control API | curl and a browser work through the proxy, driven entirely by the CLI, on all 3 OSes | — | ✅ Done |
 | M2 | [Repeater core](docs/roadmap/issues/m2-repeater-core/) | Headless raw request sender with persisted tabs | Replaying a captured request is byte-identical, which tests verify | — | ✅ Done |
-| M3 | [FFI layer](docs/roadmap/issues/m3-ffi/) | Core API exposed to Swift and C# | Swift and C# smoke tests pass in CI on macOS and Windows | — | Planned |
-| M4 | [macOS frontend](docs/roadmap/issues/m4-macos-frontend/) | SwiftUI UI for proxy and repeater | Full proxy + repeater workflow usable; notarized .dmg | **v0.1.0** | Planned |
-| M5 | [Windows frontend](docs/roadmap/issues/m5-windows-frontend/) | WinUI 3 UI at parity with M4 | Parity checklist passes; signed MSIX/MSI | v0.2.0 | Planned |
-| M6 | [Linux frontend](docs/roadmap/issues/m6-linux-frontend/) | GTK4 + libadwaita UI at parity with M4 | Parity checklist passes; packages built | v0.3.0 | Planned |
+| M3 | [App foundations](docs/roadmap/issues/m3-app-foundations/) | Core API for Swift and C#; SwiftUI, WinUI 3 and GTK4 app shells; the parity contract | The three apps launch, open a project and follow the CLI; CI builds all three | — | Planned |
+| M4 | [Proxy history in the apps](docs/roadmap/issues/m4-proxy-history-in-the-apps/) | History list, filters and message viewer/editor in the three apps | The history rows of `docs/parity.md` pass on all 3 OSes | — | Planned |
+| M5 | [Intercept in the apps](docs/roadmap/issues/m5-intercept-in-the-apps/) | The intercept pane in the three apps | The intercept rows pass on all 3 OSes | — | Planned |
+| M6 | [Repeater in the apps](docs/roadmap/issues/m6-repeater-in-the-apps/) | Repeater tabs in the three apps | The repeater rows pass on all 3 OSes | — | Planned |
+| M7 | [Settings and CA onboarding](docs/roadmap/issues/m7-settings-and-ca-onboarding/) | Proxy, scope and upstream settings; CA install guidance and helpers | A new user proxies HTTPS in a browser from in-app guidance, on all 3 OSes | — | Planned |
+| M8 | [Packaging and v0.1.0](docs/roadmap/issues/m8-packaging-and-v0-1-0/) | Signed packages for the apps and the CLI | Parity checklist passes on all 3 OSes; signed `.dmg`, MSIX/MSI, Flatpak/AppImage/.deb/.rpm | **v0.1.0** | Planned |
 
-The macOS frontend comes first because macOS (Apple silicon) is the primary development platform. Windows and Linux follow, in that order. The core is cross-platform from M0, so the headless CLI works on all three OSes well before their GUIs exist.
+The three apps are built together, one feature at a time. M3 lays the bases on every OS; each of M4 to M7 brings one CLI feature to the three apps. macOS (Apple silicon, the primary development platform) gets each feature first, then Windows, then Linux, and a milestone is done when all three have it. Once the apps reach parity with the CLI (v0.1.0), a new feature is done only when it works from the CLI and in the three apps. The core is cross-platform from M0, so the headless CLI works on all three OSes before the apps do.
 
 ### M0: Foundations
 Cargo workspace (`hiccup-core`, `hiccup-http`, `hiccup-proxy`, `hiccup-store`, `hiccup-control`, `hiccup-cli`; `hiccup-ffi` arrives with M3), MSRV policy, rustfmt/clippy/cargo-deny, a GitHub Actions matrix (ubuntu/macos/windows), CONTRIBUTING, Code of Conduct, SECURITY policy, issue/PR templates, Conventional Commits + DCO, CHANGELOG, and the release process.
@@ -37,19 +39,25 @@ HTTP/1.1 listener (absolute-form + `CONNECT`), raw-preserving HTTP/1.1 codec, CA
 ### M2: Repeater core (headless)
 A raw sender that writes the exact bytes; target separate from the `Host` header; optional Content-Length auto-update; redirect policy; timing and size metrics; persisted tabs with per-tab history; "send to Repeater" from proxy history; `hiccup repeater …` commands over the control API.
 
-### M3: FFI layer
-A UniFFI interface for projects, proxy control, intercept, paginated history and repeater; async event callbacks; a Swift package; a spike to choose the C# binding strategy; smoke-test host apps in CI.
+### M3: App foundations
+A frontend-facing core API and view-models designed for the three apps at once; UniFFI bindings and a Swift package; a spike to choose the C# binding strategy, then the C# bindings; the SwiftUI, WinUI 3 and GTK4 (`hiccup-gtk`, gtk4-rs + libadwaita) app shells, each with an embedded control server so the CLI drives the open app; `docs/parity.md`, the list of every feature with its CLI command and its place in each app; unsigned app builds in CI on every pull request.
 
-### M4: macOS frontend (SwiftUI)
-Proxy history with filtering, a request/response viewer (raw/headers/hex), the intercept pane, Repeater tabs with an editor, settings (listener, CA export and a Keychain install guide), an embedded control server so the CLI drives the GUI live, a universal binary, a signed and notarized `.dmg`, and a Homebrew cask. Ends with **v0.1.0**.
+### M4: Proxy history in the apps
+A virtualized history list over paginated core queries, with filters and live updates; a request/response viewer and editor (raw/headers/hex) that keeps the exact bytes, reused by the intercept pane and Repeater.
 
-### M5: Windows frontend (WinUI 3)
-Parity with M4, MSIX/MSI, a winget manifest, and a CA install helper. Ends with v0.2.0.
+### M5: Intercept in the apps
+Intercept toggles and rules per direction, the pending queue, forward/drop/edit, keyboard shortcuts.
 
-### M6: Linux frontend (GTK4 + libadwaita)
-Parity with M4, and Flatpak/AppImage/.deb/.rpm packaging. Ends with v0.3.0.
+### M6: Repeater in the apps
+Tabs, request editor, response viewer, target bar, send/cancel, history navigation, helper toggles and timings.
 
-## Backlog (after M6, unordered)
+### M7: Settings and CA onboarding
+Listener, upstream TLS, intercept rule and scope settings; CA export with install guidance for each OS and browser; a CA install helper on Windows.
+
+### M8: Packaging and v0.1.0
+A universal binary, signed and notarized `.dmg` and a Homebrew cask on macOS; signed MSIX/MSI and a winget manifest on Windows; Flatpak, AppImage, `.deb` and `.rpm` on Linux; the parity checklist run on every OS. Ends with **v0.1.0**, for the three apps and the CLI at once.
+
+## Backlog (after M8, unordered)
 
 Each item becomes its own milestone when it is scheduled.
 

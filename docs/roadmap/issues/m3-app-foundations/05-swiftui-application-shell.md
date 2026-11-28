@@ -15,4 +15,5 @@ Create the macOS app on top of the Swift package.
 ## Acceptance criteria
 
 - [ ] The app launches on macOS 13+ (arm64 and x86_64)
-- [ ] `hiccup intercept forward` from a terminal updates the open GUI
+- [ ] `hiccup proxy start` from a terminal updates the open app
+- [ ] Built in CI on every pull request

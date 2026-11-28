@@ -4,7 +4,7 @@ labels: type:design, area:ffi
 
 ## Goal
 
-One API surface, shared by the control API, FFI and GTK, keeps frontends thin.
+One API surface, shared by the control API, FFI and GTK, keeps the three apps thin. It is designed for all three at once.
 
 ## Tasks
 
@@ -14,4 +14,4 @@ One API surface, shared by the control API, FFI and GTK, keeps frontends thin.
 
 ## Acceptance criteria
 
-- [ ] ADR merged; the API is reviewed against the M4 UI wireframes
+- [ ] ADR merged; the API is reviewed against wireframes of the history, intercept and repeater views

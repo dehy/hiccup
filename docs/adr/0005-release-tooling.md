@@ -13,13 +13,13 @@ We need reproducible release artifacts for Linux, macOS and Windows. The two pop
 Hiccup's needs:
 
 - Today it ships one CLI binary, and its crates are not published (`publish = false`).
-- From M4 on it ships native GUI packages that neither tool builds: Flatpak, AppImage, .deb/.rpm, a notarized .dmg, MSIX/MSI.
+- From M8 on it ships native GUI packages that neither tool builds: Flatpak, AppImage, .deb/.rpm, a notarized .dmg, MSIX/MSI.
 
 ## Decision
 
 - Use a **small hand-written GitHub Actions workflow** (`.github/workflows/release.yml`). It builds the CLI for 6 targets, packages archives with `SHA256SUMS`, and creates a **draft** release on version tags. A manual run is a dry run.
 - Maintain the version and changelog **manually**, following Keep a Changelog ([docs/releasing.md](../releasing.md)).
-- Revisit this decision at M4, when GUI packaging is added. Two triggers:
+- Revisit this decision at M8, when GUI packaging is added. Two triggers:
   - Adopt **cargo-dist** if CLI installers (curl | sh, Homebrew, winget for the CLI) become a priority.
   - Adopt **release-plz** if we start publishing crates or the manual changelog becomes a burden.
 
