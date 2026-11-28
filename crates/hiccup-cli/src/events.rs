@@ -110,6 +110,7 @@ fn describe(event: &str, data: &Value) -> String {
             format!("proxy running on {}", listen.join(", "))
         }
         notification::PROXY_STATE => "proxy stopped".to_owned(),
+        notification::HISTORY_RECORDED => format!("recorded: hiccup history show {id}"),
         _ => format!("{event} {data}"),
     }
 }
@@ -157,6 +158,10 @@ mod tests {
         assert_eq!(
             describe(notification::PROXY_STATE, &json!({ "running": false })),
             "proxy stopped"
+        );
+        assert_eq!(
+            describe(notification::HISTORY_RECORDED, &json!({ "id": 42 })),
+            "recorded: hiccup history show 42"
         );
     }
 }

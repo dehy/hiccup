@@ -59,6 +59,7 @@ impl FilterArgs {
             search: self.search.clone(),
             in_scope: self.in_scope,
             before,
+            after: None,
             limit: Some(limit),
         }
     }
@@ -74,6 +75,10 @@ pub struct ListArgs {
     /// Only exchanges older than this ID, for the next page.
     #[arg(long, value_name = "ID")]
     before: Option<u64>,
+    /// Only exchanges newer than this ID, e.g. to catch up after
+    /// `history.recorded` events.
+    #[arg(long, value_name = "ID")]
+    after: Option<u64>,
 }
 
 #[derive(Debug, Args)]
@@ -91,7 +96,10 @@ pub struct ShowArgs {
 pub fn run(command: HistoryCommand, globals: &Globals) -> ExitCode {
     match command {
         HistoryCommand::List(args) => {
-            let params = to_value(&args.filter.params(args.before, args.limit));
+            let params = to_value(&HistoryListParams {
+                after: args.after,
+                ..args.filter.params(args.before, args.limit)
+            });
             call_method(globals, method::HISTORY_LIST, params, |page| {
                 print_page(page, args.limit);
             })

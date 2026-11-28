@@ -110,7 +110,7 @@ The target (`--target`) is separate from the `Host` header. Hiccup does not fix 
 hiccup --json events --filter exchange          # one JSON object per line, until stopped
 ```
 
-Run it in the background with its output going to a file, or poll `history list` instead.
+Run it in the background with its output going to a file, or poll `history list` instead: `history list --json --after ID` returns only what was recorded after ID, and each `history.recorded` event gives a new ID.
 
 ## Not available yet
 

@@ -409,6 +409,75 @@ Errors:
 - `-32001`: no project is open (start the instance with --project)
 - `-32602`: `limit` is above 1000
 
+### `message.parse`
+
+Locate the parts of an HTTP message (start line, headers, body, anomalies) as byte ranges, the way the proxy reads it. For viewers and editors: nothing is sent, and no project is needed.
+
+Parameters:
+
+```json
+{
+  "kind": "request",
+  "raw": "UE9TVCAvbG9naW4gSFRUUC8xLjENCkhvc3QgOiBhLnRlc3QNCg0K"
+}
+```
+
+Result:
+
+```json
+{
+  "anomalies": [
+    {
+      "at": {
+        "end": 27,
+        "start": 26
+      },
+      "kind": "whitespace_before_colon"
+    }
+  ],
+  "body": {
+    "end": 39,
+    "start": 39
+  },
+  "head_complete": true,
+  "headers": [
+    {
+      "line": {
+        "end": 37,
+        "start": 22
+      },
+      "name": {
+        "end": 27,
+        "start": 22
+      },
+      "value": {
+        "end": 35,
+        "start": 29
+      }
+    }
+  ],
+  "start_line": [
+    {
+      "end": 4,
+      "start": 0
+    },
+    {
+      "end": 11,
+      "start": 5
+    },
+    {
+      "end": 20,
+      "start": 12
+    }
+  ]
+}
+```
+
+Errors:
+
+- `-32602`: `raw` is not valid base64
+- `-32602`: the head is larger than Hiccup reads
+
 ### `history.show`
 
 Show one recorded exchange with its exact bytes.
@@ -959,6 +1028,18 @@ Parameters:
 {
   "id": 7,
   "outcome": "edited"
+}
+```
+
+### `history.recorded`
+
+An exchange was written to the project's history: list it with `history.list` and `after`, show it with `history.show`. It follows the exchange's `exchange.response`.
+
+Parameters:
+
+```json
+{
+  "id": 42
 }
 ```
 

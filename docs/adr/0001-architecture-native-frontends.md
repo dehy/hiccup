@@ -16,11 +16,11 @@ Hiccup must run on Linux, macOS and Windows, and the maintainers want a truly na
   - Windows: **WinUI 3 / C#**, using bindings from `uniffi-bindgen-cs`. The fallback is a C ABI (`cbindgen`) with P/Invoke, chosen by a spike in M3.
 - Keep frontends **thin**. They render view-models and forward user intents, and they contain no protocol logic.
 - Ship a **CLI** (`hiccup`) with full feature parity. It drives the core through the local control API, including a running GUI instance (see [ADR 0004](0004-cli-control-plane.md)). It is the first consumer of every feature and the base for end-to-end tests.
-- Build frontends in this order: **Linux → macOS → Windows**.
+- Build the three frontends together, one feature at a time, with macOS first within each feature (amended 2026-11-28; see the [roadmap](../../ROADMAP.md)). Their API is [ADR 0007](0007-one-frontend-api.md).
 
 ## Consequences
 
 - The UI is built three times, in three languages (Rust, Swift, C#). Mitigations: a thin-frontend rule, a shared parity checklist for each milestone, and view-models defined in the core.
-- An FFI boundary has to be designed and versioned (M3). It must support async calls and event streams.
+- An FFI boundary has to be designed and versioned (M3). It must support async calls and event streams: see [ADR 0007](0007-one-frontend-api.md).
 - `uniffi-bindgen-cs` is maintained by the community, not by Mozilla. This is a known risk with a documented fallback.
 - Contributors can work on one platform's UI without knowing the others.

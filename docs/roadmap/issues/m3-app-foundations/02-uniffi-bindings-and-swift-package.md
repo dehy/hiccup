@@ -8,7 +8,9 @@ Generate Swift bindings for the core.
 
 ## Tasks
 
-- [ ] `hiccup-ffi` with UniFFI (proc-macro interface)
+- [ ] A typed async function on `Instance` for each control API method; the JSON-RPC dispatcher calls them (ADR 0007)
+- [ ] Message bytes as byte arrays in the API types, base64 only on the JSON wire
+- [ ] `hiccup-ffi` with UniFFI (proc-macro interface), exporting those functions; a test that every documented method is exported
 - [ ] Async functions and callback interfaces for events
 - [ ] Build an XCFramework (arm64 + x86_64) and a Swift Package
 
