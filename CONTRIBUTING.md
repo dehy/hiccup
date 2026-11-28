@@ -27,7 +27,11 @@ The native apps add per-OS requirements. On macOS, the Swift package in `apple/`
 rustup target add aarch64-apple-darwin x86_64-apple-darwin
 scripts/build-apple.sh --debug        # the XCFramework and the Swift bindings, generated
 swift test --package-path apple
+scripts/build-mac-app.sh --debug      # apple/build/Hiccup.app, universal and unsigned
+scripts/test-mac-app.sh               # launches it and drives it from the CLI
 ```
+
+`apple/build/Hiccup.app/Contents/MacOS/HiccupApp path/to/project.hiccup` opens a project directly. The app registers as an instance named after the project file, so `hiccup --instance NAME …` drives it.
 
 The Windows App SDK and GTK4/libadwaita requirements will be documented here with their apps.
 

@@ -701,12 +701,14 @@ dependencies = [
 name = "hiccup-ffi"
 version = "0.0.0"
 dependencies = [
+ "dirs",
  "hiccup-control",
  "hiccup-core",
  "serde",
  "serde_json",
  "tempfile",
  "tokio",
+ "tokio-util",
  "uniffi",
 ]
 

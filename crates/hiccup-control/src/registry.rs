@@ -252,13 +252,25 @@ impl Registry {
     }
 
     #[cfg(unix)]
-    #[allow(clippy::unnecessary_wraps)] // Fallible on Windows.
     fn new_endpoint(&self, name: &str) -> io::Result<String> {
-        Ok(self
+        // A socket path fits in `sun_path`: 104 bytes on macOS and the BSDs,
+        // 108 on Linux, with the final NUL.
+        const MAX: usize = if cfg!(target_os = "linux") { 107 } else { 103 };
+        let path = self
             .dir
             .join(format!("{name}.sock"))
             .to_string_lossy()
-            .into_owned())
+            .into_owned();
+        if path.len() > MAX {
+            return Err(io::Error::new(
+                io::ErrorKind::InvalidInput,
+                format!(
+                    "the socket path {path} is longer than the OS allows ({MAX} bytes); use a \
+                     shorter runtime directory (--runtime-dir or HICCUP_RUNTIME_DIR)"
+                ),
+            ));
+        }
+        Ok(path)
     }
 
     #[cfg(windows)]
@@ -490,6 +502,15 @@ mod tests {
         for bad in ["", "a b", "../x", "x.json", &"a".repeat(33)] {
             assert!(!is_valid_name(bad), "{bad:?}");
         }
+    }
+
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn a_socket_path_too_long_is_explained() {
+        let dir = tempfile::tempdir().unwrap();
+        let registry = Registry::new(dir.path().join("r".repeat(120)));
+        let error = registry.register("app").await.unwrap_err().to_string();
+        assert!(error.contains("shorter runtime directory"), "{error}");
     }
 
     #[tokio::test]

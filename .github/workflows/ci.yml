@@ -61,7 +61,7 @@ jobs:
       - run: cargo test --workspace --all-features --locked
 
   swift:
-    name: Swift package (macOS)
+    name: Swift package and macOS app
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -69,10 +69,12 @@ jobs:
           persist-credentials: false
       - run: rustup toolchain install && rustup target add aarch64-apple-darwin x86_64-apple-darwin
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
-      - name: Build the XCFramework and the bindings
-        run: scripts/build-apple.sh --debug
+      - name: Build the XCFramework, the bindings and the app
+        run: scripts/build-mac-app.sh --debug
       - name: Swift smoke test
         run: swift test --package-path apple
+      - name: Launch the app and drive it from the CLI
+        run: cargo build -p hiccup-cli --locked && scripts/test-mac-app.sh
 
   msrv:
     name: MSRV
