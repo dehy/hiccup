@@ -21,7 +21,15 @@ You need a Rust toolchain installed with [rustup](https://rustup.rs). The reposi
 | macOS   | Xcode Command Line Tools (`xcode-select --install`) |
 | Windows | Visual Studio Build Tools with the "Desktop development with C++" workload |
 
-The native apps (from M3 onward) will add per-OS requirements (Xcode, Windows App SDK, GTK4/libadwaita). They will be documented here.
+The native apps add per-OS requirements. On macOS, the Swift package in `apple/` needs Xcode and both Mac targets:
+
+```sh
+rustup target add aarch64-apple-darwin x86_64-apple-darwin
+scripts/build-apple.sh --debug        # the XCFramework and the Swift bindings, generated
+swift test --package-path apple
+```
+
+The Windows App SDK and GTK4/libadwaita requirements will be documented here with their apps.
 
 ```sh
 git clone https://github.com/dehy/hiccup.git

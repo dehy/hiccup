@@ -8,7 +8,13 @@ all-features = true
 # RustSec advisory database. Vulnerable or unmaintained crates fail the check.
 version = 2
 yanked = "deny"
-ignore = []
+ignore = [
+  # basic-toml is unmaintained. It reaches the tree only through uniffi_bindgen
+  # (askama's templates), the bindings generator behind hiccup-ffi's `bindgen`
+  # feature: a build tool, linked into neither the apps nor the CLI. Drop this
+  # when UniFFI moves off it (latest release: 0.33, checked 2026-11-28).
+  { id = "RUSTSEC-2026-0374", reason = "build-time only, via uniffi_bindgen" },
+]
 
 [licenses]
 version = 2

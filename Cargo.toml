@@ -49,6 +49,8 @@ tokio-rustls = { version = "0.26", default-features = false, features = ["ring",
 tokio-util = "0.7"
 tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["env-filter", "fmt"] }
+# Swift and C# bindings (ADR 0001, ADR 0007). Mozilla-maintained.
+uniffi = "0.33"
 widestring = "1"
 # Windows only: Microsoft's own bindings, for the one call std lacks (a
 # file's owner, in hiccup-store). Already in the tree through tokio.
