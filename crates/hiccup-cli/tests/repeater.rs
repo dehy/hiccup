@@ -83,6 +83,8 @@ fn tabs_are_created_sent_edited_and_replayed() {
     let origin = origin();
     let target = format!("http://{origin}");
 
+    assert_eq!(text(&env, &["repeater", "list"]), "No repeater tab.\n");
+
     // A tab from a file, sent: the bytes exactly.
     let first = env.path("first.http");
     std::fs::write(&first, "GET /one HTTP/1.1\r\nHost: a.test\r\n\r\n").unwrap();
@@ -143,6 +145,49 @@ fn tabs_are_created_sent_edited_and_replayed() {
         text(&env, &["repeater", "show", &id, "--raw"]),
         "GET /two HTTP/1.1\r\n\r\n",
         "a target change keeps the request"
+    );
+
+    // With helpers: described, and each send says which ones applied.
+    let post = env.path("post.http");
+    std::fs::write(&post, "POST /p HTTP/1.1\r\nContent-Length: 99\r\n\r\nhi").unwrap();
+    let opened = text(
+        &env,
+        &[
+            "repeater",
+            "new",
+            "--target",
+            &target,
+            "--file",
+            post.to_str().unwrap(),
+            "--update-content-length",
+            "--follow-redirects",
+            "always",
+            "--reuse-connection",
+        ],
+    );
+    assert!(opened.starts_with("Opened tab "), "{opened}");
+    let helped = opened["Opened tab ".len()..]
+        .split(':')
+        .next()
+        .unwrap()
+        .to_owned();
+    let shown = text(&env, &["repeater", "show", &helped]);
+    assert!(
+        shown.contains("(update content length, follow redirects, at most 10, reuse connection)"),
+        "{shown}"
+    );
+    assert!(shown.ends_with("\r\n\r\nhi"), "{shown}");
+    assert_eq!(
+        text(&env, &["repeater", "history", &helped]),
+        "Nothing sent.\n"
+    );
+    let out = text(&env, &["repeater", "send", &helped]);
+    assert!(out.contains("(content_length_updated)"), "{out}");
+    text(&env, &["repeater", "send", &helped]);
+    let out = env.run(&["repeater", "history", &helped, "--limit", "1"]);
+    assert!(
+        String::from_utf8_lossy(&out.stderr).contains("--before"),
+        "{out:?}"
     );
 
     // From a recorded exchange: what was forwarded, to the same upstream.
