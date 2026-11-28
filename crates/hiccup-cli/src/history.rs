@@ -142,7 +142,7 @@ fn describe_url(s: &HistorySummary) -> String {
     url(s.tls, &upstream, &target)
 }
 
-fn decode(field: &str) -> Vec<u8> {
+pub(crate) fn decode(field: &str) -> Vec<u8> {
     data_encoding::BASE64
         .decode(field.as_bytes())
         .unwrap_or_else(|e| panic!("the instance sent invalid base64: {e}"))

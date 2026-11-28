@@ -224,7 +224,7 @@ impl Instance {
     /// tab that opened it.
     // shortcut: the default upstream options (certificates verified; no SNI,
     // `--resolve` or client certificate rules, and no way to accept an
-    // invalid certificate); take the tab's own when the CLI exposes them (#22).
+    // invalid certificate); give tabs their own when a target needs them.
     fn sender(&self, tab: i64) -> Result<Arc<Sender>, RpcError> {
         let mut senders = self.senders.lock().expect("not poisoned");
         if let Some(sender) = senders.get(&tab) {

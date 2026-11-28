@@ -1,6 +1,6 @@
 # Getting started
 
-Hiccup is pre-alpha. There are no release binaries yet, so you build it from source. The headless proxy and its history work from the CLI on macOS, Windows and Linux. The Repeater and the desktop apps are on the [roadmap](../ROADMAP.md).
+Hiccup is pre-alpha. There are no release binaries yet, so you build it from source. The headless proxy, its history and the Repeater work from the CLI on macOS, Windows and Linux. The desktop apps are on the [roadmap](../ROADMAP.md).
 
 ## Install
 
@@ -88,6 +88,29 @@ hiccup proxy start
 hiccup history list --host app.example.com --status 500
 hiccup history show 42 --response > response.http   # the exact bytes
 hiccup history export > acme.jsonl                  # every exchange, in full
+```
+
+## Resend requests (Repeater)
+
+A repeater tab holds a request and where to send it. Hiccup sends exactly its bytes, and keeps every send, with its response and timings, in the project:
+
+```sh
+hiccup repeater new --from-history 42      # a recorded request, to the same upstream
+hiccup repeater new --target https://app.example.com:8443 --file req.http
+hiccup repeater list
+hiccup repeater send 1                     # prints the response; --raw-out FILE writes it exactly
+hiccup repeater edit 1                     # opens $EDITOR; or --file, or standard input
+hiccup repeater edit 1 --target http://127.0.0.1:8080
+hiccup repeater history 1                  # what was sent, newest first
+hiccup repeater close 1
+```
+
+The target is separate from the `Host` header. The helpers are off unless you ask for them when you open the tab: `--update-content-length`, `--follow-redirects always|in-scope` and `--reuse-connection`.
+
+To send one request without an instance or a project:
+
+```sh
+hiccup send --target https://example.com < req.http
 ```
 
 ## Watch traffic live

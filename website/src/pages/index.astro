@@ -47,7 +47,7 @@ const BUILD = __BUILD_COMMIT__;
 <div class="wrap">
   <div class="hero">
     <h1>A lean, open source intercepting proxy, written in Rust</h1>
-    <p class="lede">Hiccup is an intercepting proxy and Repeater for web security testing. It ships as one native binary, with no JVM, Electron or Python runtime, and all of it is open source under the AGPL: no paid edition, no account, no telemetry. It is agent ready: coding agents drive it from the same CLI you use. Hiccup is pre-alpha: the headless proxy and its history work today, and the Repeater and the desktop apps come next.</p>
+    <p class="lede">Hiccup is an intercepting proxy and Repeater for web security testing. It ships as one native binary, with no JVM, Electron or Python runtime, and all of it is open source under the AGPL: no paid edition, no account, no telemetry. It is agent ready: coding agents drive it from the same CLI you use. Hiccup is pre-alpha: the headless proxy, its history and the Repeater work today, and the desktop apps come next.</p>
     <div class="actions">
       <a class="btn primary" href={docs("getting-started")}>Get started</a>
       <a class="btn secondary" href={docs("roadmap")}>Read the roadmap</a>
@@ -77,10 +77,10 @@ user=carol&amp;role=admin
     </div>
 
     <dl class="figures">
-      <div><dt>Binary, stripped</dt><dd>8.0 MB</dd></div>
+      <div><dt>Binary, stripped</dt><dd>8.4 MB</dd></div>
       <div><dt>From launch to listening</dt><dd>9 ms</dd></div>
-      <div><dt>Memory at idle</dt><dd>15.5 MB</dd></div>
-      <div><dt>After 2,000 recorded requests</dt><dd>17.3 MB</dd></div>
+      <div><dt>Memory at idle</dt><dd>15.2 MB</dd></div>
+      <div><dt>After 2,000 recorded requests</dt><dd>16.3 MB</dd></div>
     </dl>
     <p class="figures-note">Release build of commit <a href={commitUrl(CONTENT_BASE)}><code>{CONTENT_BASE.slice(0, 7)}</code></a> on an Apple M1 Pro running macOS: resident memory of <code>hiccup proxy start --foreground</code> recording history to a project file, and the median of five starts until the port accepts connections. Build it yourself and check.</p>
   </div>
@@ -89,7 +89,7 @@ user=carol&amp;role=admin
 <section id="today">
   <div class="wrap">
     <h2>What works today, and what doesn't yet</h2>
-    <p class="sub">The headless proxy and its history are usable from the command line on macOS, Windows and Linux. The Repeater and the desktop apps are still to come.</p>
+    <p class="sub">The headless proxy, its history and the Repeater are usable from the command line on macOS, Windows and Linux. The desktop apps are still to come.</p>
     <div class="split">
       <div>
         <h3>Working now</h3>
@@ -100,6 +100,7 @@ user=carol&amp;role=admin
           <li><span class="mark">✓</span><span>Intercept queue: hold, edit, forward or drop</span><span></span></li>
           <li><span class="mark">✓</span><span>Scope rules on protocol, host, port and path</span><span></span></li>
           <li><span class="mark">✓</span><span>History in a SQLite project file, searchable and exportable</span><span></span></li>
+          <li><span class="mark">✓</span><span>Repeater: tabs kept in the project, exact bytes, per-tab history</span><span></span></li>
           <li><span class="mark">✓</span><span>Live event stream, as text or JSON lines</span><span></span></li>
           <li><span class="mark">✓</span><span>Local control API, JSON-RPC over a socket or pipe</span><span></span></li>
           <li><span class="mark">✓</span><span>Saved defaults, shell completions and man pages</span><span></span></li>
@@ -109,7 +110,6 @@ user=carol&amp;role=admin
       <div>
         <h3>Not yet</h3>
         <ul class="list next">
-          <li><span class="mark">–</span><span>Repeater with persisted tabs</span><span class="meta">M2</span></li>
           <li><span class="mark">–</span><span>Swift and C# bindings</span><span class="meta">M3</span></li>
           <li><span class="mark">–</span><span>SwiftUI app on macOS</span><span class="meta">M4, v0.1.0</span></li>
           <li><span class="mark">–</span><span>WinUI 3 app on Windows</span><span class="meta">M5</span></li>
@@ -236,7 +236,7 @@ user=carol&amp;role=admin
             <td>Yes, AGPL-3.0</td>
             <td>Rust, one native binary</td>
             <td>CLI today; SwiftUI, WinUI 3 and GTK4 apps <span class="planned">planned</span></td>
-            <td>Intercept, edit and history today; Repeater <span class="planned">M2</span></td>
+            <td>Intercept, edit, history and Repeater</td>
             <td>CLI and JSON-RPC for every feature, on any running instance</td>
             <td>Free</td>
           </tr>
@@ -298,7 +298,7 @@ user=carol&amp;role=admin
       <div class="rest">
         <div>
           <h3>Choose something else if</h3>
-          <p>you need a GUI, a Repeater, HTTP/2 or WebSockets today: the tools above already have them. For a free scanner, ZAP includes one; Burp Suite's is in the paid edition.</p>
+          <p>you need a GUI, HTTP/2 or WebSockets today: the tools above already have them. For a free scanner, ZAP includes one; Burp Suite's is in the paid edition.</p>
         </div>
         <div>
           <h3>Use both if</h3>
