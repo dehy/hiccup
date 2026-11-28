@@ -13,9 +13,10 @@ HICCUP="${1:-$ROOT/target/debug/hiccup}"
 WORK="$(mktemp -d)" # short: a socket path has to fit in 104 bytes
 export HICCUP_DATA_DIR="$WORK/data" HICCUP_RUNTIME_DIR="$WORK/run"
 # Through LaunchServices, as a user would: the app joins the GUI session.
+# Without window restoration, which can leave a fresh runner with no window.
 open -n --env "HICCUP_DATA_DIR=$HICCUP_DATA_DIR" --env "HICCUP_RUNTIME_DIR=$HICCUP_RUNTIME_DIR" \
   --stdout "$WORK/app.log" --stderr "$WORK/app.log" \
-  "$ROOT/apple/build/Hiccup.app" --args "$WORK/Smoke.hiccup"
+  "$ROOT/apple/build/Hiccup.app" --args -ApplePersistenceIgnoreState YES "$WORK/Smoke.hiccup"
 APP=""
 for _ in $(seq 1 20); do
   APP="$(pgrep -f "$WORK/Smoke.hiccup" || true)"
