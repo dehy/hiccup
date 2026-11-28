@@ -19,8 +19,8 @@ Hiccup is a free, open source, cross-platform toolkit for web application securi
 | #  | Milestone | Goal | Exit criteria | Release | Status |
 |----|-----------|------|---------------|---------|--------|
 | M0 | [Foundations](docs/roadmap/issues/m0-foundations/) | Workspace, CI, community health files | CI green on Linux, macOS, Windows | — | ✅ Done |
-| M1 | [Proxy core](docs/roadmap/issues/m1-proxy-core/) | Headless HTTP/1.1 + HTTPS MITM proxy with history, intercept and CLI control API | curl and a browser work through the proxy, driven entirely by the CLI, on all 3 OSes | — | In progress |
-| M2 | [Repeater core](docs/roadmap/issues/m2-repeater-core/) | Headless raw request sender with persisted tabs | Replaying a captured request is byte-identical, which tests verify | — | Planned |
+| M1 | [Proxy core](docs/roadmap/issues/m1-proxy-core/) | Headless HTTP/1.1 + HTTPS MITM proxy with history, intercept and CLI control API | curl and a browser work through the proxy, driven entirely by the CLI, on all 3 OSes | — | ✅ Done |
+| M2 | [Repeater core](docs/roadmap/issues/m2-repeater-core/) | Headless raw request sender with persisted tabs | Replaying a captured request is byte-identical, which tests verify | — | ✅ Done |
 | M3 | [FFI layer](docs/roadmap/issues/m3-ffi/) | Core API exposed to Swift and C# | Swift and C# smoke tests pass in CI on macOS and Windows | — | Planned |
 | M4 | [macOS frontend](docs/roadmap/issues/m4-macos-frontend/) | SwiftUI UI for proxy and repeater | Full proxy + repeater workflow usable; notarized .dmg | **v0.1.0** | Planned |
 | M5 | [Windows frontend](docs/roadmap/issues/m5-windows-frontend/) | WinUI 3 UI at parity with M4 | Parity checklist passes; signed MSIX/MSI | v0.2.0 | Planned |

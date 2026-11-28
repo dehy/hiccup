@@ -9,6 +9,7 @@ mod history;
 mod instance;
 mod intercept;
 mod proxy;
+mod repeater;
 mod scope;
 
 use std::io::IsTerminal;
@@ -88,6 +89,13 @@ enum Command {
     /// Recorded exchanges, from the instance's project.
     #[command(subcommand)]
     History(history::HistoryCommand),
+    /// Send requests edited by hand, again and again, from tabs kept in
+    /// the instance's project.
+    #[command(subcommand)]
+    Repeater(repeater::RepeaterCommand),
+    /// Send one request read from standard input (or --file), exactly, and
+    /// print the response. Needs no instance.
+    Send(repeater::OneShotArgs),
     /// Stream what the instance does, live: requests, responses, held
     /// messages, proxy state. With --json, one JSON object per line.
     Events(events::EventsArgs),
@@ -169,6 +177,8 @@ fn main() -> ExitCode {
         Command::Proxy(command) => proxy::run(command, &globals),
         Command::Intercept(command) => intercept::run(command, &globals),
         Command::Scope(command) => scope::run(command, &globals),
+        Command::Repeater(command) => repeater::run(command, &globals),
+        Command::Send(args) => repeater::one_shot(&args, &globals),
         Command::Events(args) => events::run(&args, &globals),
         Command::History(command) => history::run(command, &globals),
         Command::Instance(command) => instance::run(command, &globals),

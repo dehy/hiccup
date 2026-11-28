@@ -7,7 +7,7 @@
 
 An open source, cross-platform web security testing toolkit written in Rust. Hiccup is an intercepting HTTP(S) proxy with a Repeater and native desktop interfaces for Linux, macOS and Windows.
 
-> **Status:** pre-alpha. The headless proxy works from the CLI, with HTTPS interception, an intercept queue and history, but there is no Repeater or GUI yet. Expect breaking changes. See the [roadmap](ROADMAP.md).
+> **Status:** pre-alpha. The headless proxy and Repeater work from the CLI, with HTTPS interception, an intercept queue and history, but there is no GUI yet. Expect breaking changes. See the [roadmap](ROADMAP.md).
 
 Hiccup is an independent project. It is not affiliated with or endorsed by PortSwigger Ltd. "Burp Suite" is a trademark of PortSwigger Ltd.
 
@@ -78,6 +78,16 @@ hiccup history show 42 --response > response.http   # the exact bytes
 hiccup history export > acme.jsonl                  # every exchange, in full
 ```
 
+Resend a recorded request, edit it and send it again, from repeater tabs kept in the project:
+
+```sh
+hiccup repeater new --from-history 42      # or --target https://host --file req.http
+hiccup repeater send 1                     # the exact bytes; prints the response
+hiccup repeater edit 1                     # opens $EDITOR on the request
+hiccup repeater history 1
+printf 'GET / HTTP/1.1\r\nHost: example.com\r\n\r\n' | hiccup send --target https://example.com
+```
+
 Every command takes `--json`. Exit codes, saved defaults (`hiccup config`), shell completions and man pages are described in [docs/cli.md](docs/cli.md).
 
 Watch traffic live, as text or one JSON object per line:
@@ -87,7 +97,7 @@ hiccup events
 hiccup --json events --filter exchange | jq .
 ```
 
-To use a browser, [install the Hiccup CA](docs/ca.md) and set `127.0.0.1:8080` as its HTTP and HTTPS proxy. Use `--tls-passthrough` for hosts that should not be decrypted. The proxy forwards, intercepts and records traffic; the Repeater is next on the [roadmap](ROADMAP.md).
+To use a browser, [install the Hiccup CA](docs/ca.md) and set `127.0.0.1:8080` as its HTTP and HTTPS proxy. Use `--tls-passthrough` for hosts that should not be decrypted. The desktop apps are next on the [roadmap](ROADMAP.md).
 
 Hiccup is agent ready: coding agents such as Claude Code or Codex can drive it through the CLI, with the [agent skill](skills/hiccup/SKILL.md) in this repository. See [docs/ai-agents.md](docs/ai-agents.md).
 

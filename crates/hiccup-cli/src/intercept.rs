@@ -3,7 +3,7 @@
 //! `hiccup intercept`: hold, inspect, edit, forward and drop messages.
 
 use std::io::{IsTerminal, Read, Write};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 use std::time::Duration;
 
@@ -361,20 +361,10 @@ pub(crate) fn for_stdout(raw: Vec<u8>, exact_wanted: bool) -> Vec<u8> {
 }
 
 fn edit(args: &EditArgs, globals: &Globals) -> ExitCode {
-    let edited = if let Some(path) = &args.file {
-        match std::fs::read(path) {
-            Ok(bytes) => bytes,
-            Err(e) => {
-                eprintln!("hiccup: cannot read {}: {e}", path.display());
-                return ExitCode::FAILURE;
-            }
-        }
-    } else if !std::io::stdin().is_terminal() {
-        let mut bytes = Vec::new();
-        if let Err(e) = std::io::stdin().read_to_end(&mut bytes) {
-            eprintln!("hiccup: cannot read standard input: {e}");
-            return ExitCode::FAILURE;
-        }
+    let Ok(given) = read_input(args.file.as_deref(), false) else {
+        return ExitCode::FAILURE;
+    };
+    let edited = if let Some(bytes) = given {
         bytes
     } else {
         let Some((_, original)) = fetch(globals, args.id) else {
@@ -429,8 +419,27 @@ fn edit(args: &EditArgs, globals: &Globals) -> ExitCode {
     )
 }
 
+/// The bytes of `file`, else of standard input when it is not a terminal
+/// (or always, with `stdin_always`); `None` for an interactive terminal.
+/// Errors are printed.
+pub(crate) fn read_input(file: Option<&Path>, stdin_always: bool) -> Result<Option<Vec<u8>>, ()> {
+    if let Some(path) = file {
+        return std::fs::read(path)
+            .map(Some)
+            .map_err(|e| eprintln!("hiccup: cannot read {}: {e}", path.display()));
+    }
+    if !stdin_always && std::io::stdin().is_terminal() {
+        return Ok(None);
+    }
+    let mut bytes = Vec::new();
+    std::io::stdin()
+        .read_to_end(&mut bytes)
+        .map_err(|e| eprintln!("hiccup: cannot read standard input: {e}"))?;
+    Ok(Some(bytes))
+}
+
 /// `$VISUAL`, else `$EDITOR`, else the platform's default editor.
-fn editor() -> String {
+pub(crate) fn editor() -> String {
     std::env::var("VISUAL")
         .or_else(|_| std::env::var("EDITOR"))
         .unwrap_or_else(|_| if cfg!(windows) { "notepad" } else { "vi" }.to_owned())
@@ -438,12 +447,12 @@ fn editor() -> String {
 
 /// Opens `editor` (a program and its arguments) on a private temporary copy
 /// of `original`, and returns what it saved.
-fn edit_in_editor(original: &[u8], editor: &str) -> Result<Vec<u8>, String> {
+pub(crate) fn edit_in_editor(original: &[u8], editor: &str) -> Result<Vec<u8>, String> {
     let mut words = editor.split_whitespace();
     let program = words.next().ok_or("$EDITOR is empty")?;
     // Created readable by the user only: messages can hold credentials.
     let mut file = tempfile::Builder::new()
-        .prefix("hiccup-intercept-")
+        .prefix("hiccup-")
         .suffix(".http")
         .tempfile()
         .map_err(|e| format!("cannot create a temporary file: {e}"))?;
@@ -464,7 +473,7 @@ fn edit_in_editor(original: &[u8], editor: &str) -> Result<Vec<u8>, String> {
 /// Whether the edit turned the head's CRLF line endings into bare LF, as
 /// editors often do. The bytes are still sent exactly, but servers may
 /// reject them.
-fn introduces_bare_lf(original: &[u8], edited: &[u8]) -> bool {
+pub(crate) fn introduces_bare_lf(original: &[u8], edited: &[u8]) -> bool {
     let head = |b: &[u8]| {
         let end = b
             .windows(4)
