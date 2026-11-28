@@ -35,6 +35,8 @@ if [[ $ready != true ]]; then
   echo "The app did not register. Its output, and its files:" >&2
   cat "$WORK/app.log" >&2
   ls -laR "$WORK" >&2
+  ps -o pid,stat,etime,command -p "$APP" >&2 || true
+  log show --last 2m --style compact --predicate 'process == "HiccupApp"' 2>/dev/null | tail -40 >&2 || true
   exit 1
 fi
 "$HICCUP" --instance smoke proxy start --listen 127.0.0.1:0
