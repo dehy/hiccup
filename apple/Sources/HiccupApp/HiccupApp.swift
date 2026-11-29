@@ -24,11 +24,13 @@ struct HiccupApp: App {
     }
 }
 
-/// File > New Project… and Open Project….
+/// File > New Project…, New Temporary Project and Open Project….
 struct ProjectCommands: View {
     @Environment(\.openWindow) private var openWindow
 
     var body: some View {
+        Button("New Temporary Project") { openWindow(value: ProjectPanel.temporary()) }
+            .keyboardShortcut("n", modifiers: [.command, .shift])
         Button("New Project…") { ProjectPanel.choose(new: true).map { openWindow(value: $0) } }
             .keyboardShortcut("n")
         Button("Open Project…") { ProjectPanel.choose(new: false).map { openWindow(value: $0) } }
@@ -44,12 +46,14 @@ struct Welcome: View {
     var body: some View {
         VStack(spacing: 16) {
             Text("Hiccup").font(.largeTitle.bold())
-            Text("An intercepting proxy and Repeater. A project file keeps the history and the repeater tabs.")
+            Text("An intercepting proxy and Repeater. A project file keeps the history and the repeater tabs. A temporary project is for trying something quickly, and is not kept.")
                 .multilineTextAlignment(.center)
                 .foregroundStyle(.secondary)
             HStack {
-                Button("New Project…") { open(new: true) }
-                Button("Open Project…") { open(new: false) }.keyboardShortcut(.defaultAction)
+                Button("Temporary Project") { show(ProjectPanel.temporary()) }
+                Button("New Project…") { ProjectPanel.choose(new: true).map(show) }
+                Button("Open Project…") { ProjectPanel.choose(new: false).map(show) }
+                    .keyboardShortcut(.defaultAction)
             }
         }
         .padding(40)
@@ -63,8 +67,7 @@ struct Welcome: View {
         }
     }
 
-    private func open(new: Bool) {
-        guard let url = ProjectPanel.choose(new: new) else { return }
+    private func show(_ url: URL) {
         openWindow(value: url)
         dismiss()
     }
@@ -80,6 +83,13 @@ enum ProjectPanel {
     static func takeLaunchProject() -> URL? {
         defer { launchArguments = [] }
         return launchArguments.first { $0.hasSuffix(".hiccup") }.map { URL(fileURLWithPath: $0) }
+    }
+
+    /// A new project in the per-user temporary directory, which macOS empties
+    /// on its own. The random suffix keeps each one's instance name unique.
+    static func temporary() -> URL {
+        let id = UUID().uuidString.prefix(8).lowercased()
+        return FileManager.default.temporaryDirectory.appendingPathComponent("temporary-\(id).hiccup")
     }
 
     /// Asks for a new project file to create, or an existing one to open.
