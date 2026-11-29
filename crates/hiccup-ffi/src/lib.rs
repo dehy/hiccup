@@ -5,7 +5,8 @@
 //! [`Hiccup`] is an instance: each control API method is an async function
 //! on it, named after the method (`history.list` is `history_list`), over the
 //! same types. Events reach an [`EventListener`]. A call is cancelled by
-//! dropping it (a cancelled Swift `Task`, a C# `CancellationToken`).
+//! dropping it (a cancelled Swift `Task`). C# cannot cancel a call yet
+//! (ADR 0008).
 
 use std::future::Future;
 use std::path::PathBuf;
