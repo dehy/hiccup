@@ -250,4 +250,31 @@ mod tests {
     fn cli_definition_is_valid() {
         Cli::command().debug_assert();
     }
+
+    #[test]
+    fn every_command_has_a_parity_row() {
+        fn leaves(cmd: &clap::Command, path: String, out: &mut Vec<String>) {
+            let subs: Vec<_> = cmd
+                .get_subcommands()
+                .filter(|c| c.get_name() != "help")
+                .collect();
+            if subs.is_empty() {
+                return out.push(path);
+            }
+            for sub in subs {
+                leaves(sub, format!("{path} {}", sub.get_name()), out);
+            }
+        }
+        let parity = include_str!("../../../docs/parity.md");
+        let mut commands = Vec::new();
+        leaves(&Cli::command(), "hiccup".into(), &mut commands);
+        let missing: Vec<_> = commands
+            .iter()
+            .filter(|c| !parity.contains(&format!("`{c}`")) && !parity.contains(&format!("`{c} ")))
+            .collect();
+        assert!(
+            missing.is_empty(),
+            "add a row to docs/parity.md for {missing:?}"
+        );
+    }
 }

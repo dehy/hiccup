@@ -33,7 +33,7 @@ scripts/test-mac-app.sh               # launches it and drives it from the CLI (
 
 `apple/build/Hiccup.app/Contents/MacOS/HiccupApp path/to/project.hiccup` opens a project directly. The app registers as an instance named after the project file, so `hiccup --instance NAME …` drives it.
 
-The Windows App SDK and GTK4/libadwaita requirements will be documented here with their apps.
+The Windows app (Windows App SDK) and the Linux app (GTK4 and libadwaita) add their requirements here with their shells ([#38](https://github.com/dehy/hiccup/issues/38), [#27](https://github.com/dehy/hiccup/issues/27)).
 
 ```sh
 git clone https://github.com/dehy/hiccup.git
@@ -64,7 +64,7 @@ cargo deny check
 Also check the following:
 
 - **Tests:** new behaviour has tests, and bug fixes have a regression test.
-- **CLI parity:** every user-visible feature must be reachable from the `hiccup` CLI ([ADR 0004](docs/adr/0004-cli-control-plane.md)).
+- **CLI parity:** every user-visible feature must be reachable from the `hiccup` CLI ([ADR 0004](docs/adr/0004-cli-control-plane.md)), and a new command adds its row to [docs/parity.md](docs/parity.md).
 - **Wire fidelity:** never normalize HTTP messages silently ([ADR 0003](docs/adr/0003-raw-http-fidelity.md)).
 - **Changelog:** add an entry under `Unreleased` in [CHANGELOG.md](CHANGELOG.md) for user-visible changes.
 - **License header:** every new source file starts with `// SPDX-License-Identifier: AGPL-3.0-or-later`.

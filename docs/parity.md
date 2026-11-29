@@ -1,0 +1,73 @@
+# Feature parity
+
+Every user feature, with its CLI command and where it is in each app. The three apps reach parity with the CLI at v0.1.0 ([roadmap](../ROADMAP.md)), and from then on a feature is done only when every column has it ([ADR 0004](adr/0004-cli-control-plane.md)).
+
+A cell gives the app's entry point once the feature works there, or the milestone that brings it. "CLI only" means the feature has no place in an app, and says what the app does instead.
+
+**A pull request that adds a CLI command adds its row.** A test (`every_command_has_a_parity_row` in `crates/hiccup-cli`) fails when a command is missing from this page.
+
+The Windows and Linux apps start with their shells, in M3 ([#38](https://github.com/dehy/hiccup/issues/38), [#27](https://github.com/dehy/hiccup/issues/27)).
+
+## Projects and instances
+
+| Feature | CLI | macOS | Windows | Linux |
+|---------|-----|-------|---------|-------|
+| Open or create a project | `--project FILE`, `hiccup config set project FILE` | File > New Project…, File > Open Project…, or a path given at launch | M3 | M3 |
+| Run an instance the CLI drives | `hiccup serve` | Every project window | M3 | M3 |
+| List and stop running instances | `hiccup instance list`, `hiccup instance stop` | Each window is listed under its project's name; `instance stop` stops it and the window says so | M3 | M3 |
+| Follow what the instance does | `hiccup events` | CLI only: the views update live | CLI only | CLI only |
+
+## Proxy
+
+| Feature | CLI | macOS | Windows | Linux |
+|---------|-----|-------|---------|-------|
+| Start and stop the proxy | `hiccup proxy start`, `hiccup proxy stop` | Proxy pane: Start, Stop | M3 | M3 |
+| Proxy state | `hiccup proxy status` | Proxy pane | M3 | M3 |
+| Listen addresses, upstream TLS, client certificates, host overrides | `hiccup proxy start --listen …` and its other flags | M7 | M7 | M7 |
+
+## History
+
+| Feature | CLI | macOS | Windows | Linux |
+|---------|-----|-------|---------|-------|
+| List and filter recorded exchanges | `hiccup history list` | M4 | M4 | M4 |
+| Show an exchange, byte for byte | `hiccup history show` | M4 | M4 | M4 |
+| Export the history | `hiccup history export` | M4 | M4 | M4 |
+
+## Intercept
+
+| Feature | CLI | macOS | Windows | Linux |
+|---------|-----|-------|---------|-------|
+| Hold requests or responses, with rules | `hiccup intercept on`, `hiccup intercept off`, `hiccup intercept status` | M5 | M5 | M5 |
+| See held messages | `hiccup intercept list`, `hiccup intercept show` | M5 | M5 | M5 |
+| Edit, forward or drop a held message | `hiccup intercept edit`, `hiccup intercept forward`, `hiccup intercept drop` | M5 | M5 | M5 |
+
+## Repeater
+
+| Feature | CLI | macOS | Windows | Linux |
+|---------|-----|-------|---------|-------|
+| Tabs: create, list, show, rename, close | `hiccup repeater new`, `hiccup repeater list`, `hiccup repeater show`, `hiccup repeater rename`, `hiccup repeater close` | M6 | M6 | M6 |
+| Edit a tab's request and target | `hiccup repeater edit` | M6 | M6 | M6 |
+| Send, and browse past sends | `hiccup repeater send`, `hiccup repeater history` | M6 | M6 | M6 |
+| Send one request without an instance | `hiccup send` | CLI only: a Repeater tab (M6) | CLI only | CLI only |
+
+## Scope
+
+| Feature | CLI | macOS | Windows | Linux |
+|---------|-----|-------|---------|-------|
+| Edit the scope rules | `hiccup scope add`, `hiccup scope remove`, `hiccup scope list` | M7 | M7 | M7 |
+| Check whether a URL is in scope | `hiccup scope test` | M7 | M7 | M7 |
+
+## Certificate authority and settings
+
+| Feature | CLI | macOS | Windows | Linux |
+|---------|-----|-------|---------|-------|
+| CA details and export, with install guidance | `hiccup ca info`, `hiccup ca export` | M7 | M7 | M7 |
+| Regenerate the CA | `hiccup ca regenerate` | M7 | M7 | M7 |
+| Saved defaults | `hiccup config get`, `hiccup config set`, `hiccup config unset` | M7 | M7 | M7 |
+
+## The CLI itself
+
+| Feature | CLI | macOS | Windows | Linux |
+|---------|-----|-------|---------|-------|
+| Shell completions | `hiccup completions` | CLI only | CLI only | CLI only |
+| Man pages | `hiccup man` | CLI only | CLI only | CLI only |
