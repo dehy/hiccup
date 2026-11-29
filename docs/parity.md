@@ -13,6 +13,7 @@ The Windows and Linux apps start with their shells, in M3 ([#38](https://github.
 | Feature | CLI | macOS | Windows | Linux |
 |---------|-----|-------|---------|-------|
 | Open or create a project | `--project FILE`, `hiccup config set project FILE` | File > New Project…, File > Open Project…, or a path given at launch | M3 | M3 |
+| A temporary project, to try something quickly | `hiccup serve --project "$(mktemp -d)/t.hiccup"` | File > New Temporary Project, or Temporary Project on the welcome window | M3 | M3 |
 | Run an instance the CLI drives | `hiccup serve` | Every project window | M3 | M3 |
 | List and stop running instances | `hiccup instance list`, `hiccup instance stop` | Each window is listed under its project's name; `instance stop` stops it and the window says so | M3 | M3 |
 | Follow what the instance does | `hiccup events` | CLI only: the views update live | CLI only | CLI only |
