@@ -23,11 +23,13 @@ required-features = ["bindgen"]
 bindgen = ["uniffi/cli"]
 
 [dependencies]
+dirs.workspace = true
 hiccup-control = { workspace = true, features = ["uniffi"] }
 hiccup-core.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 tokio.workspace = true
+tokio-util.workspace = true
 uniffi.workspace = true
 
 [dev-dependencies]

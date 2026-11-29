@@ -8,7 +8,10 @@ import PackageDescription
 let package = Package(
     name: "Hiccup",
     platforms: [.macOS(.v13)],
-    products: [.library(name: "Hiccup", targets: ["Hiccup"])],
+    products: [
+        .library(name: "Hiccup", targets: ["Hiccup"]),
+        .executable(name: "HiccupApp", targets: ["HiccupApp"]),
+    ],
     targets: [
         .binaryTarget(name: "HiccupFFI", path: "build/HiccupFFI.xcframework"),
         .target(
@@ -21,6 +24,8 @@ let package = Package(
                 .linkedFramework("CoreFoundation"),
             ]
         ),
+        // The macOS app; scripts/build-mac-app.sh makes it a .app bundle.
+        .executableTarget(name: "HiccupApp", dependencies: ["Hiccup"]),
         .testTarget(name: "HiccupTests", dependencies: ["Hiccup"]),
     ]
 )

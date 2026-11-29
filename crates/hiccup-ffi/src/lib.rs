@@ -13,7 +13,6 @@ use std::pin::Pin;
 use std::sync::Arc;
 use std::task::{Context, Poll};
 
-use hiccup_control::RpcError;
 use hiccup_control::api::{
     EventsLagged, ExchangeRequestEvent, ExchangeResponseEvent, ForwardAllResult, ForwardParams,
     HistoryItem, HistoryListParams, HistoryPage, HistoryRecordedEvent, InstanceInfo,
@@ -23,9 +22,11 @@ use hiccup_control::api::{
     RepeaterTab, RepeaterTabs, RepeaterUpdateParams, ScopeRuleParams, ScopeRules, ScopeTestResult,
     notification,
 };
+use hiccup_control::{Handler, Registry, RpcError};
 use hiccup_core::Instance;
 use tokio::sync::broadcast::error::RecvError;
 use tokio::task::JoinHandle;
+use tokio_util::sync::CancellationToken;
 
 uniffi::setup_scaffolding!();
 
@@ -181,12 +182,26 @@ impl<T> Drop for Spawned<T> {
     }
 }
 
+/// Where Hiccup keeps its data (the CA): `HICCUP_DATA_DIR`, else `hiccup` in
+/// the per-user data directory, as for the CLI, so that the app and the CLI
+/// share one CA.
+#[uniffi::export]
+#[must_use]
+pub fn default_data_dir() -> Option<String> {
+    std::env::var_os("HICCUP_DATA_DIR")
+        .map(PathBuf::from)
+        .or_else(|| dirs::data_dir().map(|d| d.join("hiccup")))
+        .map(|d| d.display().to_string())
+}
+
 /// A Hiccup instance in this process, with its own runtime: the UI thread
 /// never runs the core.
 #[derive(uniffi::Object)]
 pub struct Hiccup {
     instance: Arc<Instance>,
     runtime: Option<tokio::runtime::Runtime>,
+    /// Stops the control server started by [`Hiccup::serve`].
+    serving: std::sync::Mutex<Option<CancellationToken>>,
 }
 
 impl Drop for Hiccup {
@@ -245,7 +260,56 @@ impl Hiccup {
         Ok(Arc::new(Self {
             instance,
             runtime: Some(runtime),
+            serving: std::sync::Mutex::default(),
         }))
+    }
+
+    /// Registers the instance under its name and serves the control API,
+    /// so that the CLI drives it (ADR 0004), until [`close`](Self::close) or
+    /// `instance.shutdown`. `runtime_dir` is the registry, by default the
+    /// CLI's.
+    ///
+    /// # Errors
+    ///
+    /// Fails if the name is invalid or taken, or the registry is unusable.
+    pub async fn serve(&self, runtime_dir: Option<String>) -> Result<(), HiccupError> {
+        let failed = |message: String| HiccupError::Failed {
+            code: hiccup_control::ErrorCode::Failed as i64,
+            message,
+        };
+        let dir = runtime_dir
+            .map(PathBuf::from)
+            .or_else(Registry::default_dir)
+            .ok_or_else(|| failed("cannot determine the runtime directory".to_owned()))?;
+        let stop = self.instance.shutdown_token().child_token();
+        *self.serving.lock().expect("not poisoned") = Some(stop.clone());
+        let name = self.instance.instance_info().await.name;
+        let instance = self.instance.clone();
+        self.run(|_| async move {
+            let mut registration = Registry::new(dir)
+                .register(&name)
+                .await
+                .map_err(|e| failed(e.to_string()))?;
+            let handler: Arc<dyn Handler> = instance.clone();
+            let notifier = instance.notifier();
+            // Serve in the background: the registration lives as long.
+            tokio::spawn(async move {
+                let _ = hiccup_control::serve(&mut registration, handler, notifier, stop).await;
+            });
+            Ok(())
+        })
+        .await?
+    }
+
+    /// Returns once the instance is asked to stop, e.g. by `hiccup instance
+    /// stop`: the app then calls [`close`](Self::close) and quits.
+    ///
+    /// # Errors
+    ///
+    /// Fails only if the core does.
+    pub async fn stopped(&self) -> Result<(), HiccupError> {
+        let token = self.instance.shutdown_token();
+        self.run(|_| async move { token.cancelled().await }).await
     }
 
     /// Sends every event to `listener` until the subscription is dropped.
@@ -275,6 +339,9 @@ impl Hiccup {
     ///
     /// Fails only if the core does.
     pub async fn close(&self) -> Result<(), HiccupError> {
+        if let Some(stop) = self.serving.lock().expect("not poisoned").take() {
+            stop.cancel();
+        }
         self.run(|i| async move { i.shutdown().await }).await
     }
 
@@ -626,6 +693,56 @@ mod tests {
         fn on_event(&self, event: Event) {
             self.0.lock().unwrap().push(format!("{event:?}"));
         }
+    }
+
+    /// The CLI drives an app: it finds the instance in the registry, and the
+    /// app's listener sees what the CLI did.
+    #[tokio::test]
+    async fn a_served_instance_is_driven_from_outside() {
+        let dir = tempfile::tempdir().unwrap();
+        let run = dir.path().join("run");
+        let hiccup = Hiccup::new(
+            "app".into(),
+            dir.path().join("data").display().to_string(),
+            None,
+        )
+        .unwrap();
+        let events = Arc::new(Collect::default());
+        let _subscription = hiccup.subscribe(events.clone());
+        hiccup.serve(Some(run.display().to_string())).await.unwrap();
+
+        let record = Registry::new(&run).select(Some("app")).await.unwrap();
+        let mut client = hiccup_control::Client::connect(&record).await.unwrap();
+        let _: serde_json::Value = client
+            .call_value(
+                method::PROXY_START,
+                serde_json::json!({"listen": ["127.0.0.1:0"]}),
+            )
+            .await
+            .unwrap();
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);
+        while !events
+            .0
+            .lock()
+            .unwrap()
+            .iter()
+            .any(|e| e.starts_with("ProxyState"))
+        {
+            assert!(std::time::Instant::now() < deadline, "no proxy.state");
+            tokio::time::sleep(std::time::Duration::from_millis(10)).await;
+        }
+
+        // `hiccup instance stop`: the app learns it, then closes.
+        let _: serde_json::Value = client
+            .call_value(method::INSTANCE_SHUTDOWN, serde_json::json!({}))
+            .await
+            .unwrap();
+        tokio::time::timeout(std::time::Duration::from_secs(5), hiccup.stopped())
+            .await
+            .expect("stopped")
+            .unwrap();
+        hiccup.close().await.unwrap();
+        assert!(default_data_dir().is_some());
     }
 
     /// Every function, as Swift and C# call them; errors come back typed.
