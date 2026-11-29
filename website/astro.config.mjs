@@ -58,6 +58,7 @@ export default defineConfig({
           items: [
             { label: "CLI", slug: "docs/cli" },
             { label: "Control API", slug: "docs/control-api" },
+            { label: "Feature parity", slug: "docs/parity" },
           ],
         },
         {
