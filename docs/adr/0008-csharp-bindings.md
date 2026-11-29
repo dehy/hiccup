@@ -17,7 +17,7 @@ The spike built both, on macOS with the .NET 10 SDK and a `net8.0` target. Each 
 - Methods are `Task`s, records are C# records with the API's defaults, the events are a C# interface, and errors are `HiccupException.Failed` with the code.
 - Calls go through `[LibraryImport]`. NativeAOT publish works, with no trimming or AOT warnings.
 - The generated code builds warning-free with `Nullable` on and warnings as errors.
-- Its prototype is `windows/Smoke`, run by `scripts/test-csharp.sh`, on macOS locally and on Windows in CI.
+- Its prototype is `windows/Smoke`, run on macOS locally and on Windows in CI.
 
 **C ABI with P/Invoke, JSON payloads.**
 
@@ -36,9 +36,9 @@ The Windows app uses `uniffi-bindgen-cs`.
 
 How it is used:
 
-- **UniFFI version.** The generator targets one UniFFI version, and bindings generated for one version don't load a library built with another. The workspace pins `uniffi` to the version the generator supports (`=0.32.2` today), and the Swift bindings follow the same pin. `scripts/test-csharp.sh` pins the generator by commit. Moving to a newer UniFFI waits for a `uniffi-bindgen-cs` release.
+- **UniFFI version.** The generator targets one UniFFI version, and bindings generated for one version don't load a library built with another. The workspace pins `uniffi` to the version the generator supports (`=0.32.2` today), and the Swift bindings follow the same pin. `scripts/build-csharp.sh` pins the generator by commit. Moving to a newer UniFFI waits for a `uniffi-bindgen-cs` release.
 - **No `uniffi(default)` on byte fields.** The generator writes `Array.Empty<byte>()` as a parameter default, which C# rejects. The one such field, `MessageParseParams.raw`, was required over JSON-RPC anyway, and now is in the bindings too.
-- **Packaging (#26).** The bindings are generated at build time and not committed, like the Swift ones. The generated types are `internal`: the package sets `access_modifier = "public"` if the bindings live in their own assembly.
+- **Packaging (#26).** The bindings are generated at build time and not committed, like the Swift ones. `scripts/build-csharp.sh` builds the `Hiccup` NuGet package (`windows/Hiccup`): an assembly of the bindings, public (`access_modifier = "public"` in `windows/Hiccup/uniffi.toml`), and the native library under `runtimes/<rid>/native/` for each target, `win-x64` and `win-arm64` for the app. .NET loads the one for the running platform. `windows/nuget.config` takes `Hiccup` only from the local build.
 
 ## Consequences
 

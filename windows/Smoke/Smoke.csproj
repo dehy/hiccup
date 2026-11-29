@@ -1,3 +1,6 @@
+<!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
+<!-- The C# smoke test, against the Hiccup package built by
+     scripts/build-csharp.sh. Run it with dotnet run in windows/Smoke. -->
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <OutputType>Exe</OutputType>
@@ -6,10 +9,10 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
-    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <!-- Its own cache, which the build script clears: the version stays 0.0.0-dev. -->
+    <RestorePackagesPath>../build/nuget</RestorePackagesPath>
   </PropertyGroup>
   <ItemGroup>
-    <Compile Include="../Generated/*.cs" />
-    <None Include="$(HiccupLib)" CopyToOutputDirectory="PreserveNewest" />
+    <PackageReference Include="Hiccup" Version="0.0.0-dev" />
   </ItemGroup>
 </Project>

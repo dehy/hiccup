@@ -33,7 +33,7 @@ scripts/test-mac-app.sh               # launches it and drives it from the CLI (
 
 `apple/build/Hiccup.app/Contents/MacOS/HiccupApp path/to/project.hiccup` opens a project directly. The app registers as an instance named after the project file, so `hiccup --instance NAME …` drives it.
 
-The C# bindings need the .NET 8 SDK or later, on any OS: `scripts/test-csharp.sh` generates them with `uniffi-bindgen-cs` (installed, pinned, under `target/tools`) and runs `windows/Smoke` against the core ([ADR 0008](docs/adr/0008-csharp-bindings.md)).
+The C# package needs the .NET 8 SDK or later, on any OS: `scripts/build-csharp.sh --debug` builds the core for this machine, generates the bindings with `uniffi-bindgen-cs` (installed, pinned, under `target/tools`) and packs both into `windows/build/packages/`; then `dotnet run --project windows/Smoke` runs the smoke test against it ([ADR 0008](docs/adr/0008-csharp-bindings.md)). CI builds the package for Windows x64 and arm64 and runs the smoke test on both.
 
 The Windows app (Windows App SDK) and the Linux app (GTK4 and libadwaita) add their requirements here with their shells ([#38](https://github.com/dehy/hiccup/issues/38), [#27](https://github.com/dehy/hiccup/issues/27)).
 

@@ -1,0 +1,3 @@
+# The bindings get their own assembly, so their types are public (ADR 0008).
+[bindings.csharp]
+access_modifier = "public"

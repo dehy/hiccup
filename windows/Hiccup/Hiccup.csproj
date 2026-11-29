@@ -1,0 +1,26 @@
+<!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
+<!-- The Hiccup core for C#: the generated bindings and the native library
+     for each platform built. Build it with scripts/build-csharp.sh. -->
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <IsAotCompatible>true</IsAotCompatible>
+    <!-- Generated code has no XML docs. -->
+    <NoWarn>$(NoWarn);CS1591</NoWarn>
+    <PackageId>Hiccup</PackageId>
+    <!-- shortcut: one development version, the build script clears its cache; set it from the release in M8. -->
+    <Version>0.0.0-dev</Version>
+    <Authors>Hiccup contributors</Authors>
+    <Description>The Hiccup core for .NET.</Description>
+    <PackageLicenseExpression>AGPL-3.0-or-later</PackageLicenseExpression>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../build/cs/*.cs" />
+    <!-- runtimes/<rid>/native/: .NET loads the one for the running platform. -->
+    <None Include="../build/native/runtimes/**" Pack="true" PackagePath="runtimes" />
+  </ItemGroup>
+</Project>
