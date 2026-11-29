@@ -835,7 +835,6 @@ pub enum MessageKind {
 pub struct MessageParseParams {
     /// The message.
     #[serde(with = "b64")]
-    #[cfg_attr(feature = "uniffi", uniffi(default))]
     pub raw: Vec<u8>,
     /// What it is.
     pub kind: MessageKind,

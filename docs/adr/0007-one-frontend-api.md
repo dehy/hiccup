@@ -38,7 +38,7 @@ The core gives each method a typed async function on `Instance`. The JSON-RPC di
 
 - Every method is async. Apps call it from the UI thread and await it: Swift `async`/`await`, C# `Task`, and `glib::spawn_future_local` in GTK. The core runs on its own Tokio runtime, never on the UI thread.
 - The core sends events from its own threads. Apps move them to the UI thread themselves.
-- A call is cancelled by dropping it. That covers a Swift `Task` cancelled, a C# `CancellationToken`, and a GTK future dropped. A cancelled `repeater.send` closes its connection and records nothing. Over JSON-RPC, a client stops waiting by closing the connection. A cancel method comes when a client needs one; today Ctrl+C ends the CLI.
+- A call is cancelled by dropping it. That covers a Swift `Task` cancelled, a C# `CancellationToken` (not yet: see [ADR 0008](0008-csharp-bindings.md)), and a GTK future dropped. A cancelled `repeater.send` closes its connection and records nothing. Over JSON-RPC, a client stops waiting by closing the connection. A cancel method comes when a client needs one; today Ctrl+C ends the CLI.
 
 ### Events
 

@@ -33,6 +33,8 @@ scripts/test-mac-app.sh               # launches it and drives it from the CLI (
 
 `apple/build/Hiccup.app/Contents/MacOS/HiccupApp path/to/project.hiccup` opens a project directly. The app registers as an instance named after the project file, so `hiccup --instance NAME …` drives it.
 
+The C# bindings need the .NET 8 SDK or later, on any OS: `scripts/test-csharp.sh` generates them with `uniffi-bindgen-cs` (installed, pinned, under `target/tools`) and runs `windows/Smoke` against the core ([ADR 0008](docs/adr/0008-csharp-bindings.md)).
+
 The Windows app (Windows App SDK) and the Linux app (GTK4 and libadwaita) add their requirements here with their shells ([#38](https://github.com/dehy/hiccup/issues/38), [#27](https://github.com/dehy/hiccup/issues/27)).
 
 ```sh
