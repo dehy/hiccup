@@ -24,7 +24,7 @@ core        │ hiccup-control ── hiccup-core ── hiccup-proxy ── hic
 | `hiccup-store`   | Project files and traffic history in SQLite. |
 | `hiccup-control` | Local control API: JSON-RPC 2.0 over Unix socket / named pipe, instance discovery ([ADR 0004](adr/0004-cli-control-plane.md)). |
 | `hiccup-cli`     | The `hiccup` binary: a client of the control API, and the headless daemon (`hiccup serve`). |
-| `hiccup-ffi`     | The core for Swift and C#, through UniFFI: one async function per control API method, and events through a listener ([ADR 0007](adr/0007-one-frontend-api.md)). The Swift package in `apple/` wraps it, and the macOS app (`apple/Sources/HiccupApp`) is built on that package. C# bindings come from `uniffi-bindgen-cs` ([ADR 0008](adr/0008-csharp-bindings.md)), in the `Hiccup` NuGet package (`windows/Hiccup`) with the native library for Windows x64 and arm64; `windows/Smoke` is its smoke test. |
+| `hiccup-ffi`     | The core for Swift and C#, through UniFFI: one async function per control API method, and events through a listener ([ADR 0007](adr/0007-one-frontend-api.md)). The Swift package in `apple/` wraps it, and the macOS app (`apple/Sources/HiccupApp`) is built on that package. C# bindings come from `uniffi-bindgen-cs` ([ADR 0008](adr/0008-csharp-bindings.md)), in the `Hiccup` NuGet package (`windows/Hiccup`) with the native library for Windows x64 and arm64; `windows/Smoke` is its smoke test. The Windows app (`windows/HiccupApp`, WinUI 3) is built on that package. |
 
 Planned: `hiccup-gtk` (M3), the Linux app. It is not in the workspace yet, so that we don't carry an empty crate or unused dependencies.
 

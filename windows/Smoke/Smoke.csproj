@@ -9,8 +9,6 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
-    <!-- Its own cache, which the build script clears: the version stays 0.0.0-dev. -->
-    <RestorePackagesPath>../build/nuget</RestorePackagesPath>
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="Hiccup" Version="0.0.0-dev" />

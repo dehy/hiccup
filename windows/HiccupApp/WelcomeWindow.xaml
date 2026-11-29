@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
+<!-- The window shown when no project is open. -->
+<Window
+    x:Class="HiccupApp.WelcomeWindow"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    Title="Hiccup">
+    <StackPanel Spacing="16" Padding="40" MaxWidth="520" VerticalAlignment="Center">
+        <TextBlock Text="Hiccup" Style="{StaticResource TitleTextBlockStyle}" HorizontalAlignment="Center" />
+        <TextBlock TextWrapping="Wrap" TextAlignment="Center" Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                   Text="An intercepting proxy and Repeater. A project file keeps the history and the repeater tabs. A temporary project is for trying something quickly, and is not kept." />
+        <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Center">
+            <Button Content="Temporary Project" Tag="temporary" Click="Choose" />
+            <Button Content="New Project…" Tag="new" Click="Choose" />
+            <Button Content="Open Project…" Tag="open" Click="Choose" Style="{StaticResource AccentButtonStyle}" />
+        </StackPanel>
+    </StackPanel>
+</Window>

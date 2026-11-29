@@ -35,7 +35,18 @@ scripts/test-mac-app.sh               # launches it and drives it from the CLI (
 
 The C# package needs the .NET 8 SDK or later, on any OS: `scripts/build-csharp.sh --debug` builds the core for this machine, generates the bindings with `uniffi-bindgen-cs` (installed, pinned, under `target/tools`) and packs both into `windows/build/packages/`; then `dotnet run --project windows/Smoke` runs the smoke test against it ([ADR 0008](docs/adr/0008-csharp-bindings.md)). CI builds the package for Windows x64 and arm64 and runs the smoke test on both.
 
-The Windows app (Windows App SDK) and the Linux app (GTK4 and libadwaita) add their requirements here with their shells ([#38](https://github.com/dehy/hiccup/issues/38), [#27](https://github.com/dehy/hiccup/issues/27)).
+The Windows app (WinUI 3) builds on Windows 10 1809 or later, x64 or arm64, in Git Bash. It needs the .NET 8 SDK and Visual Studio 2022 or later (Community or Build Tools) with the "Windows application development" workload (Windows App SDK C# templates) and the C++ desktop tools for x64 and ARM64. Building the core for arm64 also needs clang, which `ring` uses: the "C++ Clang Compiler for Windows" component, with its `VC\Tools\Llvm\ARM64\bin` (or `x64\bin`) on the `PATH`.
+
+```sh
+rustup target add x86_64-pc-windows-msvc aarch64-pc-windows-msvc
+scripts/build-windows-app.sh --debug    # windows/build/app/win-<arch>/Hiccup.exe, unpackaged; add x64 arm64 for both
+cargo build -p hiccup-cli
+scripts/test-windows-app.sh             # launches it and drives it from the CLI
+```
+
+`windows/build/app/win-arm64/Hiccup.exe path\to\project.hiccup` opens a project directly, as on macOS. CI builds the app for x64 and arm64 and drives each one from the CLI.
+
+The Linux app (GTK4 and libadwaita) adds its requirements here with its shell ([#27](https://github.com/dehy/hiccup/issues/27)).
 
 ```sh
 git clone https://github.com/dehy/hiccup.git

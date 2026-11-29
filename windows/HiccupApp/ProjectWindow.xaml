@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
+<!-- A project's window: the tools in a navigation pane. -->
+<Window
+    x:Class="HiccupApp.ProjectWindow"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <Grid RowDefinitions="Auto,*">
+        <MenuBar>
+            <MenuBarItem Title="File">
+                <MenuFlyoutItem Text="New Temporary Project" Tag="temporary" Click="Choose">
+                    <MenuFlyoutItem.KeyboardAccelerators>
+                        <KeyboardAccelerator Modifiers="Control,Shift" Key="N" />
+                    </MenuFlyoutItem.KeyboardAccelerators>
+                </MenuFlyoutItem>
+                <MenuFlyoutItem Text="New Project…" Tag="new" Click="Choose">
+                    <MenuFlyoutItem.KeyboardAccelerators>
+                        <KeyboardAccelerator Modifiers="Control" Key="N" />
+                    </MenuFlyoutItem.KeyboardAccelerators>
+                </MenuFlyoutItem>
+                <MenuFlyoutItem Text="Open Project…" Tag="open" Click="Choose">
+                    <MenuFlyoutItem.KeyboardAccelerators>
+                        <KeyboardAccelerator Modifiers="Control" Key="O" />
+                    </MenuFlyoutItem.KeyboardAccelerators>
+                </MenuFlyoutItem>
+            </MenuBarItem>
+        </MenuBar>
+        <NavigationView x:Name="Nav" Grid.Row="1" PaneDisplayMode="Left" IsBackButtonVisible="Collapsed"
+                        IsSettingsVisible="False" SelectionChanged="Navigate">
+            <NavigationView.MenuItems>
+                <NavigationViewItem Content="Proxy" Tag="proxy" Icon="Switch" />
+                <NavigationViewItem Content="Repeater" Tag="repeater" Icon="Refresh" />
+            </NavigationView.MenuItems>
+            <NavigationView.FooterMenuItems>
+                <NavigationViewItem Content="Settings" Tag="settings" Icon="Setting" />
+            </NavigationView.FooterMenuItems>
+            <Grid Padding="24">
+                <StackPanel x:Name="ProxyPane" Spacing="12">
+                    <TextBlock x:Name="Stopped" TextWrapping="Wrap" Visibility="Collapsed"
+                               Text="The instance was stopped from the CLI. Close this window and open the project again." />
+                    <StackPanel x:Name="Controls" Spacing="12">
+                        <TextBlock x:Name="ProxyState" Text="Stopped" Style="{StaticResource BodyStrongTextBlockStyle}" />
+                        <Button x:Name="Toggle" Content="Start" IsEnabled="False" Click="ToggleProxy" />
+                        <TextBlock Text="From a terminal" Style="{StaticResource CaptionTextBlockStyle}" />
+                        <TextBlock x:Name="Terminal" IsTextSelectionEnabled="True" FontFamily="Consolas" TextWrapping="Wrap" />
+                    </StackPanel>
+                    <TextBlock x:Name="Error" TextWrapping="Wrap" Foreground="{ThemeResource SystemFillColorCriticalBrush}" />
+                </StackPanel>
+                <TextBlock x:Name="Planned" TextWrapping="Wrap" Visibility="Collapsed"
+                           Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+            </Grid>
+        </NavigationView>
+    </Grid>
+</Window>
