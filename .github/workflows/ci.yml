@@ -79,17 +79,40 @@ jobs:
         run: scripts/test-mac-app.sh --launch-only
 
   csharp:
-    name: C# bindings prototype (Windows, informational)
+    name: C# package (Windows x64)
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - run: rustup toolchain install
+      - run: rustup toolchain install && rustup target add x86_64-pc-windows-msvc aarch64-pc-windows-msvc
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
-      - name: Generate the bindings and run the smoke test
+      - name: Build the package, for x64 and arm64
         shell: bash
-        run: scripts/test-csharp.sh
+        run: scripts/build-csharp.sh --debug x86_64-pc-windows-msvc aarch64-pc-windows-msvc
+      - name: C# smoke test
+        run: dotnet run --project windows/Smoke
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: csharp-package
+          path: windows/build/packages/
+          retention-days: 7
+
+  csharp-arm64:
+    name: C# package (Windows arm64)
+    needs: csharp
+    runs-on: windows-11-arm
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # The package built on x64, so this tests its cross-compiled arm64 library.
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: csharp-package
+          path: windows/build/packages/
+      - name: C# smoke test
+        run: dotnet run --project windows/Smoke
 
   msrv:
     name: MSRV
@@ -204,7 +227,7 @@ jobs:
   ci-ok:
     name: CI OK
     if: always()
-    needs: [fmt, clippy, test, swift, msrv, docs, deny]
+    needs: [fmt, clippy, test, swift, csharp, csharp-arm64, msrv, docs, deny]
     runs-on: ubuntu-latest
     steps:
       - name: Check all required jobs passed
