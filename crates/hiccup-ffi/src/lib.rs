@@ -1031,7 +1031,6 @@ mod tests {
         assert_eq!(back(edited.clone()), expected);
         // A newline typed in the LF body is an LF.
         let typed = edited.replacen("line\n", "line\r\nnew\n", 1);
-        let mut expected = expected;
         let at = expected.len() - b"next\\".len();
         expected.splice(at..at, b"new\n".iter().copied());
         assert_eq!(back(typed), expected);
