@@ -24,6 +24,8 @@ final class HistoryModel: ObservableObject {
     @Published private(set) var items: [HistorySummary] = []
     /// What the last action did, or why it failed.
     @Published private(set) var notice: String?
+    /// The exchange selected in the list, with its messages.
+    @Published private(set) var selected: HistoryItem?
 
     private let hiccup: Hiccup
     private var loadingOlder = false
@@ -91,6 +93,21 @@ final class HistoryModel: ObservableObject {
             }
             items.insert(contentsOf: newer, at: 0)
         } while refreshAgain
+    }
+
+    /// Shows the exchange `id` below the list, or none.
+    func select(_ id: UInt64?) async {
+        guard let id else {
+            selected = nil
+            return
+        }
+        guard selected?.summary.id != id else { return }
+        do {
+            let item = try await hiccup.historyShow(id: id)
+            selected = item
+        } catch {
+            notice = describe(error)
+        }
     }
 
     func sendToRepeater(_ id: UInt64) async {
