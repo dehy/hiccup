@@ -10,8 +10,12 @@ use std::sync::Arc;
 
 use adw::prelude::*;
 use gtk::{gio, glib};
-use hiccup_control::api::{HistoryListParams, HistorySummary, RepeaterNewParams, ScopeRuleParams};
+use hiccup_control::api::{
+    HistoryItem, HistoryListParams, HistorySummary, MessageKind, RepeaterNewParams, ScopeRuleParams,
+};
 use hiccup_ffi::{Hiccup, HiccupError};
+
+use crate::message::MessageView;
 
 const PAGE_SIZE: u32 = 500;
 
@@ -171,10 +175,18 @@ impl History {
             }
         });
 
-        let content = gtk::Box::new(gtk::Orientation::Vertical, 0);
-        content.append(&bar_scroller);
-        content.append(&gtk::Separator::new(gtk::Orientation::Horizontal));
-        content.append(&scroller);
+        let list = gtk::Box::new(gtk::Orientation::Vertical, 0);
+        list.append(&bar_scroller);
+        list.append(&gtk::Separator::new(gtk::Orientation::Horizontal));
+        list.append(&scroller);
+        let content = gtk::Paned::builder()
+            .orientation(gtk::Orientation::Vertical)
+            .start_child(&list)
+            .end_child(&history.exchange_view(&selection))
+            .resize_start_child(true)
+            .resize_end_child(true)
+            .position(300)
+            .build();
         history.toasts.set_child(Some(&content));
         history.toasts.set_vexpand(true);
 
@@ -219,6 +231,49 @@ impl History {
         let first = history.clone();
         glib::spawn_future_local(async move { first.reload().await });
         (history, widget)
+    }
+
+    /// The exchange selected in `selection`, below the list: its request
+    /// and response, side by side.
+    fn exchange_view(self: &Rc<Self>, selection: &gtk::SingleSelection) -> gtk::Stack {
+        let request = MessageView::new("Request");
+        let response = MessageView::new("Response");
+        let exchange = gtk::Paned::builder()
+            .orientation(gtk::Orientation::Horizontal)
+            .start_child(request.widget())
+            .end_child(response.widget())
+            .resize_start_child(true)
+            .resize_end_child(true)
+            .build();
+        let none = adw::StatusPage::builder()
+            .description("Select an exchange to see its request and response.")
+            .build();
+        let below = gtk::Stack::new();
+        below.add_named(&none, Some("none"));
+        below.add_named(&exchange, Some("exchange"));
+        let shown = Rc::downgrade(self);
+        let view = below.clone();
+        selection.connect_selected_item_notify(move |selection| {
+            let id = selection
+                .selected_item()
+                .and_downcast::<glib::BoxedAnyObject>()
+                .map(|row| row.borrow::<HistorySummary>().id);
+            let (Some(history), Some(id)) = (shown.upgrade(), id) else {
+                view.set_visible_child_name("none");
+                return;
+            };
+            let (view, request, response) = (view.clone(), request.clone(), response.clone());
+            glib::spawn_future_local(async move {
+                match history.hiccup.history_show(id).await {
+                    Ok(item) => {
+                        show_exchange(&request, &response, item);
+                        view.set_visible_child_name("exchange");
+                    }
+                    Err(e) => history.notify(&e.to_string()),
+                }
+            });
+        });
+        below
     }
 
     /// Lists again from the newest, e.g. after the filter changed.
@@ -486,6 +541,24 @@ fn column(
 
 /// A cell's text, from its row.
 type CellText = fn(&HistorySummary) -> String;
+
+/// Shows an exchange's messages. Titles say when the intercept queue edited
+/// one: the view shows it as received.
+fn show_exchange(request: &MessageView, response: &MessageView, item: HistoryItem) {
+    let s = &item.summary;
+    request.set_title(if s.request_edited {
+        "Request, as received (edited before it was sent)"
+    } else {
+        "Request"
+    });
+    response.set_title(if s.response_edited {
+        "Response, as received (edited before it was delivered)"
+    } else {
+        "Response"
+    });
+    request.show(Some(item.received), MessageKind::Request, false);
+    response.show(item.response, MessageKind::Response, false);
+}
 
 /// The columns: title, whether it takes the spare width, and its text.
 const COLUMNS: &[(&str, bool, CellText)] = &[

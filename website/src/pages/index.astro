@@ -14,7 +14,7 @@ const apps = [
   // The macOS capture has its window shadow already: no frame around it.
   { os: "macos", framed: false, caption: "macOS, SwiftUI: an exchange byte for byte below the History", alt: "The macOS app: the History list on top, and below it the selected exchange's request and response side by side, highlighted, with escapes for the bytes text cannot hold" },
   { os: "windows", framed: true, caption: "Windows, WinUI 3: the same exchange, byte for byte", alt: "The Windows app: the History pane with the selected exchange's request and response below, side by side, highlighted like on macOS" },
-  { os: "linux", framed: true, caption: "Linux, GTK4 and libadwaita: the History page", alt: "The Linux app: the History page, a filter bar over a list of recorded exchanges with method, host, target, status, MIME type, size and time" },
+  { os: "linux", framed: true, caption: "Linux, GTK4 and libadwaita: the same exchange again", alt: "The Linux app: the History page with the selected exchange's request and response below, side by side, highlighted like on macOS and Windows" },
 ].flatMap((app) => {
   const file = files[`../assets/screenshots/${app.os}.png`];
   return file ? [{ ...app, image: file.default }] : [];
@@ -122,13 +122,12 @@ user=carol&amp;role=admin
           <li><span class="mark">✓</span><span>Agent ready: a skill for Claude Code, Codex and other coding agents</span><span></span></li>
           <li><span class="mark">✓</span><span>Native apps, built from source: SwiftUI on macOS, WinUI 3 on Windows, GTK4 on Linux. They open projects, run the proxy, and the CLI drives them live</span><span></span></li>
           <li><span class="mark">✓</span><span>History in the three apps: live, filtered, smooth with 100,000 exchanges; send to Repeater, copy as curl, export</span><span></span></li>
-          <li><span class="mark">✓</span><span>Messages byte for byte in the macOS and Windows apps: raw, with escapes for what text cannot hold, headers and hex</span><span></span></li>
+          <li><span class="mark">✓</span><span>Messages byte for byte in the three apps: raw, with escapes for what text cannot hold, headers and hex</span><span></span></li>
         </ul>
       </div>
       <div>
         <h3>Not yet</h3>
         <ul class="list next">
-          <li><span class="mark">–</span><span>The message viewer on Linux</span><span class="meta">M4</span></li>
           <li><span class="mark">–</span><span>Intercept and Repeater in the apps, one feature at a time on all three</span><span class="meta">M5–M6</span></li>
           <li><span class="mark">–</span><span>Settings, CA onboarding and signed packages</span><span class="meta">M7–M8, v0.1.0</span></li>
           <li><span class="mark">–</span><span>MCP server, for agents without a shell</span><span class="meta">backlog</span></li>
