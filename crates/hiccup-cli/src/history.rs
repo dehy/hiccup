@@ -89,8 +89,13 @@ pub struct ShowArgs {
     #[arg(long, conflicts_with = "response")]
     request: bool,
     /// Write only the response, exactly as received.
-    #[arg(long)]
+    #[arg(long, conflicts_with = "curl")]
     response: bool,
+    /// Write the request as it was sent upstream, as a `curl` command for
+    /// bash or zsh. curl rebuilds it, so the bytes may differ: use
+    /// `--request` to keep them.
+    #[arg(long, conflicts_with = "request")]
+    curl: bool,
 }
 
 pub fn run(command: HistoryCommand, globals: &Globals) -> ExitCode {
@@ -160,7 +165,16 @@ fn show(args: &ShowArgs, globals: &Globals) -> ExitCode {
     };
     let item: HistoryItem = serde_json::from_value(value).expect("typed");
     let response = item.response;
-    let out = if args.request {
+    let out = if args.curl {
+        let s = &item.summary;
+        match hiccup_core::curl::command(&item.forwarded, s.tls, &s.upstream) {
+            Ok(command) => format!("{command}\n").into_bytes(),
+            Err(e) => {
+                eprintln!("hiccup: exchange {}: {e}", args.id);
+                return ExitCode::FAILURE;
+            }
+        }
+    } else if args.request {
         for_stdout(item.received, true)
     } else if args.response {
         let Some(response) = response else {

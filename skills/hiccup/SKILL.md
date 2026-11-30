@@ -85,6 +85,7 @@ hiccup history list --json --host app.example.com --status 500 --limit 50
 hiccup history list --json --search 'password' --in-scope
 hiccup history show 42 --json                   # both messages, base64-encoded
 hiccup history show 42 --response > resp.http   # the exact response bytes
+hiccup history show 42 --curl                   # the request as a curl command (bytes may differ)
 hiccup history export --json > acme.jsonl       # every exchange, one JSON object per line
 ```
 

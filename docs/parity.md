@@ -30,6 +30,7 @@ A cell gives the app's entry point once the feature works there, or the mileston
 |---------|-----|-------|---------|-------|
 | List and filter recorded exchanges | `hiccup history list` | M4 | M4 | M4 |
 | Show an exchange, byte for byte | `hiccup history show` | M4 | M4 | M4 |
+| Copy a request as a curl command | `hiccup history show ID --curl` | M4 | M4 | M4 |
 | Export the history | `hiccup history export` | M4 | M4 | M4 |
 
 ## Intercept

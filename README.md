@@ -75,6 +75,7 @@ hiccup --project acme.hiccup serve &
 hiccup proxy start
 hiccup history list --host app.example.com --status 500
 hiccup history show 42 --response > response.http   # the exact bytes
+hiccup history show 42 --curl                       # the request as a curl command
 hiccup history export > acme.jsonl                  # every exchange, in full
 ```
 
