@@ -18,7 +18,7 @@
         <GridLength x:Key="SizeWidth">70</GridLength>
         <GridLength x:Key="TimeWidth">70</GridLength>
     </UserControl.Resources>
-    <Grid RowDefinitions="Auto,Auto,*,Auto">
+    <Grid RowDefinitions="Auto,Auto,*,*,Auto">
         <!-- The fields keep a usable width; below it, the bar scrolls sideways. -->
         <ScrollViewer HorizontalScrollMode="Auto" HorizontalScrollBarVisibility="Auto"
                       VerticalScrollMode="Disabled" VerticalScrollBarVisibility="Disabled" SizeChanged="FitBar">
@@ -63,7 +63,7 @@
                 <TextBlock Grid.Column="7" Text="Time" Style="{StaticResource CaptionTextBlockStyle}" TextWrapping="NoWrap" />
             </Grid>
         </ScrollViewer>
-        <ListView x:Name="List" Grid.Row="2" SelectionMode="Extended" SizeChanged="FitTable"
+        <ListView x:Name="List" Grid.Row="2" SelectionMode="Extended" SelectionChanged="Selected" SizeChanged="FitTable"
                   ScrollViewer.HorizontalScrollMode="Enabled" ScrollViewer.HorizontalScrollBarVisibility="Auto"
                   ContainerContentChanging="NearTheEnd">
             <ListView.ItemContainerStyle>
@@ -109,6 +109,16 @@
                 </DataTemplate>
             </ListView.ItemTemplate>
         </ListView>
-        <InfoBar x:Name="NoticeBar" Grid.Row="3" Severity="Informational" IsOpen="False" />
+        <!-- The selected exchange: its request and response, side by side. -->
+        <Grid Grid.Row="3" ColumnDefinitions="*,*" BorderThickness="0,1,0,0"
+              BorderBrush="{ThemeResource DividerStrokeColorDefaultBrush}">
+            <local:MessageView x:Name="RequestView" Title="Request" Visibility="Collapsed" />
+            <local:MessageView x:Name="ResponseView" Grid.Column="1" Title="Response" Visibility="Collapsed" BorderThickness="1,0,0,0"
+                               BorderBrush="{ThemeResource DividerStrokeColorDefaultBrush}" />
+            <TextBlock x:Name="NoSelection" Grid.ColumnSpan="2" Text="Select an exchange to see its request and response."
+                       HorizontalAlignment="Center" VerticalAlignment="Center"
+                       Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+        </Grid>
+        <InfoBar x:Name="NoticeBar" Grid.Row="4" Severity="Informational" IsOpen="False" />
     </Grid>
 </UserControl>
