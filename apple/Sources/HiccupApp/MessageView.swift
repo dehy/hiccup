@@ -76,7 +76,7 @@ struct RawText: NSViewRepresentable {
     let kind: MessageKind?
     let editable: Bool
     /// The bytes after each edit.
-    var edited: (Data) -> Void = { _ in }
+    var edited: ((Data) -> Void)?
 
     /// Monospaced text, without highlighting (the hex view).
     static func plain(_ text: String) -> RawText {
@@ -126,7 +126,7 @@ struct RawText: NSViewRepresentable {
             guard let view = notification.object as? NSTextView else { return }
             let bytes = messageBytes(text: view.string, bodyNewline: bodyNewline)
             shown = bytes
-            parent.edited(bytes)
+            parent.edited?(bytes)
             // Highlight again (the parts may have moved), unless the text
             // would read differently: the user's text stays as typed.
             let (text, newline) = RawText(raw: bytes, kind: parent.kind, editable: true).attributed()
