@@ -17,11 +17,11 @@ use std::task::{Context, Poll};
 use hiccup_control::api::{
     EventsLagged, ExchangeRequestEvent, ExchangeResponseEvent, ForwardAllResult, ForwardParams,
     HistoryItem, HistoryListParams, HistoryPage, HistoryRecordedEvent, InstanceInfo,
-    InterceptResolvedEvent, InterceptSettingsParams, InterceptStatus, MessageParseParams,
-    MessageView, PendingItem, PendingSummary, ProxyStartParams, ProxyStartResult, ProxyStatus,
-    RepeaterHistoryPage, RepeaterHistoryParams, RepeaterNewParams, RepeaterSendItem, RepeaterSent,
-    RepeaterTab, RepeaterTabs, RepeaterUpdateParams, ScopeRuleParams, ScopeRules, ScopeTestResult,
-    notification,
+    InterceptResolvedEvent, InterceptSettingsParams, InterceptStatus, MessageKind,
+    MessageParseParams, MessageView, PendingItem, PendingSummary, ProxyStartParams,
+    ProxyStartResult, ProxyStatus, RepeaterHistoryPage, RepeaterHistoryParams, RepeaterNewParams,
+    RepeaterSendItem, RepeaterSent, RepeaterTab, RepeaterTabs, RepeaterUpdateParams,
+    ScopeRuleParams, ScopeRules, ScopeTestResult, notification,
 };
 use hiccup_control::{Handler, Registry, RpcError};
 use hiccup_core::Instance;
@@ -210,6 +210,114 @@ pub fn curl_command(request: Vec<u8>, tls: bool, upstream: String) -> Result<Str
         code: hiccup_control::ErrorCode::InvalidParams as i64,
         message,
     })
+}
+
+/// What a [`TextSpan`] of a message's text is, for highlighting.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, uniffi::Enum)]
+pub enum SpanKind {
+    /// A request's method.
+    Method,
+    /// A request's target.
+    Target,
+    /// The HTTP version.
+    Version,
+    /// A response's status code.
+    Status,
+    /// A response's reason phrase.
+    Reason,
+    /// A header's name.
+    HeaderName,
+    /// A header's value.
+    HeaderValue,
+    /// Bytes after the message.
+    Extra,
+    /// Something unusual, as `message.parse` reports it.
+    Anomaly,
+    /// A `\xHH` or `\\` escape.
+    Escape,
+}
+
+/// A span of a message's text, in UTF-16 code units.
+#[derive(Clone, Debug, PartialEq, Eq, uniffi::Record)]
+pub struct TextSpan {
+    /// Its first unit.
+    pub start: u32,
+    /// One past its last unit.
+    pub end: u32,
+    /// What it is.
+    pub kind: SpanKind,
+}
+
+/// A header's name and value, as text.
+#[derive(Clone, Debug, PartialEq, Eq, uniffi::Record)]
+pub struct HeaderText {
+    /// The name, verbatim.
+    pub name: String,
+    /// The value.
+    pub value: String,
+}
+
+/// A message as editable text, with its parts located in it.
+#[derive(Clone, Debug, PartialEq, Eq, uniffi::Record)]
+pub struct MessageText {
+    /// The text: CRLF is a newline, and what text cannot hold is `\xHH`
+    /// (a backslash is `\\`). [`message_bytes`] gives the bytes back.
+    pub text: String,
+    /// Its parts, anomalies and escapes.
+    pub spans: Vec<TextSpan>,
+    /// Each header, in order.
+    pub headers: Vec<HeaderText>,
+}
+
+/// `raw` as editable text, for the message viewer and editor.
+#[uniffi::export]
+#[must_use]
+pub fn message_text(raw: Vec<u8>, kind: MessageKind) -> MessageText {
+    use hiccup_core::text::SpanKind as K;
+    let m = hiccup_core::text::message(&raw, kind);
+    MessageText {
+        text: m.text,
+        spans: m
+            .spans
+            .into_iter()
+            .map(|s| TextSpan {
+                start: s.start,
+                end: s.end,
+                kind: match s.kind {
+                    K::Method => SpanKind::Method,
+                    K::Target => SpanKind::Target,
+                    K::Version => SpanKind::Version,
+                    K::Status => SpanKind::Status,
+                    K::Reason => SpanKind::Reason,
+                    K::HeaderName => SpanKind::HeaderName,
+                    K::HeaderValue => SpanKind::HeaderValue,
+                    K::Extra => SpanKind::Extra,
+                    K::Anomaly => SpanKind::Anomaly,
+                    K::Escape => SpanKind::Escape,
+                },
+            })
+            .collect(),
+        headers: m
+            .headers
+            .into_iter()
+            .map(|(name, value)| HeaderText { name, value })
+            .collect(),
+    }
+}
+
+/// The bytes the text of [`message_text`] stands for, as edited: any newline
+/// is CRLF, `\xHH` is that byte, `\\` a backslash.
+#[uniffi::export]
+#[must_use]
+pub fn message_bytes(text: String) -> Vec<u8> {
+    hiccup_core::text::decode(&text)
+}
+
+/// `raw` as a hex dump: offset, 16 bytes in hex, then the printable ASCII.
+#[uniffi::export]
+#[must_use]
+pub fn hex_dump(raw: Vec<u8>) -> String {
+    hiccup_core::text::hex_dump(&raw)
 }
 
 /// A Hiccup instance in this process, with its own runtime: the UI thread
@@ -882,6 +990,23 @@ mod tests {
         );
         assert!(curl_command(b"GET".to_vec(), false, "h:80".into()).is_err());
         hiccup.close().await.unwrap();
+    }
+
+    /// Editing the text of a message, then reading it back, keeps every
+    /// byte that was not edited: the editor's contract (#29).
+    #[test]
+    fn edited_text_keeps_the_exact_bytes() {
+        let raw = b"POST /a HTTP/1.1\r\nHost: h\r\nX: \xff\r\n\r\nline\nnext\\".to_vec();
+        let shown = message_text(raw.clone(), MessageKind::Request);
+        assert_eq!(message_bytes(shown.text.clone()), raw);
+        assert!(shown.spans.iter().any(|s| s.kind == SpanKind::Escape));
+        assert_eq!(shown.headers[1].value, "\\xff");
+        // A header typed with the platform's newline, in the middle.
+        let edited = shown.text.replacen("Host: h\n", "Host: h\rY: typed\n", 1);
+        let mut expected = raw.clone();
+        expected.splice(27..27, b"Y: typed\r\n".iter().copied());
+        assert_eq!(message_bytes(edited), expected);
+        assert!(hex_dump(raw).starts_with("00000000  50 4f 53 54"));
     }
 
     /// Every function, as Swift and C# call them; errors come back typed.
