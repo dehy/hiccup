@@ -4,6 +4,9 @@ name: DCO
 
 on:
   pull_request:
+    # `edited` includes a changed base: a stacked pull request retargeted to
+    # main is checked again against main, not against its old base.
+    types: [opened, synchronize, reopened, edited]
 
 permissions:
   contents: read

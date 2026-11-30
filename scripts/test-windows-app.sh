@@ -27,7 +27,11 @@ WORK="$(cygpath -m "$(mktemp -d)")"
 export HICCUP_DATA_DIR="$WORK/data" HICCUP_RUNTIME_DIR="$WORK/run"
 "$APP_EXE" "$WORK/Smoke.hiccup" >"$WORK/app.log" 2>&1 &
 APP=$!
-trap 'kill "$APP" 2>/dev/null || true; sleep 1; rm -rf "$WORK"' EXIT
+# Windows releases the project's files a moment after the app ends: retry,
+# and never fail the test over a leftover temporary directory.
+trap 'kill "$APP" 2>/dev/null || true
+      for _ in 1 2 3 4 5 6 7 8 9 10; do rm -rf "$WORK" 2>/dev/null && break; sleep 1; done
+      true' EXIT
 
 ready=false
 for _ in $(seq 1 120); do
