@@ -31,7 +31,7 @@ scripts/build-mac-app.sh --debug      # apple/build/Hiccup.app, universal and un
 scripts/test-mac-app.sh               # launches it and drives it from the CLI (CI: --launch-only)
 ```
 
-`apple/build/Hiccup.app/Contents/MacOS/HiccupApp path/to/project.hiccup` opens a project directly. The app registers as an instance named after the project file, so `hiccup --instance NAME …` drives it.
+`apple/build/Hiccup.app/Contents/MacOS/HiccupApp path/to/project.hiccup` opens a project directly. To try the apps with a large history, fill a project first: `cargo run --release -p hiccup-store --example seed -- big.hiccup 100000`. The app registers as an instance named after the project file, so `hiccup --instance NAME …` drives it.
 
 The C# package needs the .NET 8 SDK or later, on any OS: `scripts/build-csharp.sh --debug` builds the core for this machine, generates the bindings with `uniffi-bindgen-cs` (installed, pinned, under `target/tools`) and packs both into `windows/build/packages/`; then `dotnet run --project windows/Smoke` runs the smoke test against it ([ADR 0008](docs/adr/0008-csharp-bindings.md)). CI builds the package for Windows x64 and arm64 and runs the smoke test on both.
 
