@@ -4,12 +4,13 @@ import SwiftUI
 import Hiccup
 
 enum Pane: String, CaseIterable, Identifiable {
-    case proxy, repeater, settings
+    case proxy, history, repeater, settings
     var id: Self { self }
 
     var title: String {
         switch self {
         case .proxy: "Proxy"
+        case .history: "History"
         case .repeater: "Repeater"
         case .settings: "Settings"
         }
@@ -18,6 +19,7 @@ enum Pane: String, CaseIterable, Identifiable {
     var icon: String {
         switch self {
         case .proxy: "arrow.left.arrow.right"
+        case .history: "list.bullet.rectangle"
         case .repeater: "arrow.clockwise"
         case .settings: "gearshape"
         }
@@ -42,6 +44,12 @@ struct ProjectWindow: View {
         } detail: {
             switch pane ?? .proxy {
             case .proxy: ProxyPane(model: model)
+            case .history:
+                if let history = model.history {
+                    HistoryPane(history: history)
+                } else {
+                    Planned(text: "The history shows once the project is open.")
+                }
             case .repeater: Planned(text: "Repeater tabs come to the app in M6. `hiccup repeater` works today.")
             case .settings: Planned(text: "Settings come to the app in M7. `hiccup config` works today.")
             }

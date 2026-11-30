@@ -16,6 +16,8 @@ final class ProjectModel: ObservableObject {
     @Published private(set) var unserved: String?
     /// The CLI stopped the instance (`hiccup instance stop`).
     @Published private(set) var stopped = false
+    /// The recorded exchanges, once the project is open.
+    @Published private(set) var history: HistoryModel?
 
     private var hiccup: Hiccup?
     private var subscription: Subscription?
@@ -40,6 +42,7 @@ final class ProjectModel: ObservableObject {
             let dataDir = defaultDataDir() ?? FileManager.default.temporaryDirectory.path
             let hiccup = try Hiccup(name: name, dataDir: dataDir, project: url.path)
             self.hiccup = hiccup
+            history = HistoryModel(hiccup: hiccup)
             subscription = hiccup.subscribe(listener: Listener { [weak self] event in
                 Task { @MainActor in self?.handle(event) }
             })
@@ -88,8 +91,13 @@ final class ProjectModel: ObservableObject {
     }
 
     private func handle(_ event: Event) {
-        if case .proxyState(let status) = event {
+        switch event {
+        case .proxyState(let status):
             proxy = status
+        case .historyRecorded, .lagged:
+            Task { await history?.refresh() }
+        default:
+            break
         }
     }
 
