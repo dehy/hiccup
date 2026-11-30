@@ -12,6 +12,7 @@ Distribute on Linux. The app and the CLI are separate downloads: each works with
 - [ ] The CLI: `.deb` and `.rpm` packages (cargo-deb / cargo-generate-rpm) attached to the release
 - [ ] An apt repository (Debian, Ubuntu, Kali) and a dnf repository (Fedora, RHEL-like), signed with a project key, so that updates come with the system's; decide where they are hosted, and document the key and its rotation
 - [ ] The release workflow attaches the artifacts and publishes the packages to both repositories
+- [ ] The app's Settings shows how to get the CLI (the apt and dnf commands, chosen from `/etc/os-release`, and a link to the repository setup), with a button to copy the command
 
 ## Acceptance criteria
 
