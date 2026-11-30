@@ -18,6 +18,8 @@ final class ProjectModel: ObservableObject {
     @Published private(set) var stopped = false
     /// The recorded exchanges, once the project is open.
     @Published private(set) var history: HistoryModel?
+    /// The intercept queue, once the project is open.
+    @Published private(set) var intercept: InterceptModel?
 
     private var hiccup: Hiccup?
     private var subscription: Subscription?
@@ -43,6 +45,7 @@ final class ProjectModel: ObservableObject {
             let hiccup = try Hiccup(name: name, dataDir: dataDir, project: url.path)
             self.hiccup = hiccup
             history = HistoryModel(hiccup: hiccup)
+            intercept = InterceptModel(hiccup: hiccup)
             subscription = hiccup.subscribe(listener: Listener { [weak self] event in
                 Task { @MainActor in self?.handle(event) }
             })
@@ -94,8 +97,15 @@ final class ProjectModel: ObservableObject {
         switch event {
         case .proxyState(let status):
             proxy = status
-        case .historyRecorded, .lagged:
+        case .historyRecorded:
             Task { await history?.refresh() }
+        case .interceptPending, .interceptResolved:
+            Task { await intercept?.refresh() }
+        case .lagged:
+            Task {
+                await history?.refresh()
+                await intercept?.refresh()
+            }
         default:
             break
         }

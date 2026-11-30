@@ -65,7 +65,7 @@ hiccup intercept drop 2
 hiccup intercept off                       # forwards whatever is still held
 ```
 
-An edited message is sent with exactly the bytes you wrote: Hiccup doesn't fix the `Content-Length`, the header case or the line endings for you.
+An edited message is sent with exactly the bytes you wrote: Hiccup doesn't fix the `Content-Length`, the header case or the line endings for you. Add `--update-content-length` to have the `Content-Length` set to the edited body's length, and nothing else changed.
 
 ## Define the scope
 

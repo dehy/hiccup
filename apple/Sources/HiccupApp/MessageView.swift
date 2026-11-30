@@ -20,6 +20,9 @@ struct MessageView: View {
     /// The message, or nil when there is none (no response yet).
     @Binding var raw: Data?
     var editable = false
+    /// Applied to the bytes after each edit, e.g. to update Content-Length;
+    /// the text shows its result.
+    var fix: (@MainActor (Data) -> Data)?
     @State private var mode = Mode.raw
 
     var body: some View {
@@ -39,7 +42,7 @@ struct MessageView: View {
             if let data = raw {
                 switch mode {
                 case .raw:
-                    RawText(raw: data, kind: kind, editable: editable) { raw = $0 }
+                    RawText(raw: data, kind: kind, editable: editable, edited: { raw = $0 }, fix: fix)
                 case .headers:
                     HeadersTable(headers: messageText(raw: data, kind: kind).headers)
                 case .hex:
@@ -77,6 +80,8 @@ struct RawText: NSViewRepresentable {
     let editable: Bool
     /// The bytes after each edit.
     var edited: ((Data) -> Void)?
+    /// Applied to the bytes after each edit.
+    var fix: (@MainActor (Data) -> Data)?
 
     /// Monospaced text, without highlighting (the hex view).
     static func plain(_ text: String) -> RawText {
@@ -124,14 +129,27 @@ struct RawText: NSViewRepresentable {
 
         func textDidChange(_ notification: Notification) {
             guard let view = notification.object as? NSTextView else { return }
-            let bytes = messageBytes(text: view.string, bodyNewline: bodyNewline)
+            let typed = messageBytes(text: view.string, bodyNewline: bodyNewline)
+            let bytes = parent.fix?(typed) ?? typed
             shown = bytes
             parent.edited?(bytes)
-            // Highlight again (the parts may have moved), unless the text
-            // would read differently: the user's text stays as typed.
+            // Highlight again (the parts may have moved). Unchanged, the text
+            // reads as typed; fixed, it shows the fix, and the cursor keeps
+            // its place.
             let (text, newline) = RawText(raw: bytes, kind: parent.kind, editable: true).attributed()
-            guard newline == bodyNewline, text.string == view.string else { return }
-            let selection = view.selectedRanges
+            guard newline == bodyNewline, bytes != typed || text.string == view.string else { return }
+            let old = view.string as NSString
+            let new = text.string as NSString
+            var first = 0
+            while first < min(old.length, new.length), old.character(at: first) == new.character(at: first) {
+                first += 1
+            }
+            let delta = new.length - old.length
+            let selection = view.selectedRanges.map { value -> NSValue in
+                var range = value.rangeValue
+                if range.location > first { range.location = max(first, range.location + delta) }
+                return NSValue(range: range)
+            }
             view.textStorage?.setAttributedString(text)
             view.selectedRanges = selection
         }

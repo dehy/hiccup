@@ -169,7 +169,7 @@ impl Sender {
         };
         let mut next = (target.clone(), request.to_vec(), Vec::new());
         if helpers.update_content_length
-            && let Some(fixed) = update_content_length(request, &self.limits)
+            && let Some(fixed) = update_content_length(request, false, &self.limits)
         {
             next.1 = fixed;
             next.2.push(Applied::ContentLengthUpdated);

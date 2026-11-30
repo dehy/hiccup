@@ -10,7 +10,7 @@ use std::time::Duration;
 use clap::{Args, Subcommand, ValueEnum};
 use hiccup_control::api::{
     ForwardAllResult, ForwardParams, InterceptRulesParams, InterceptStatus, ItemParams,
-    PendingItem, PendingSummary, method,
+    MessageKind, PendingItem, PendingSummary, method,
 };
 use serde_json::Value;
 
@@ -125,6 +125,10 @@ pub struct EditArgs {
     /// Read the new message from this file.
     #[arg(long, value_name = "FILE")]
     file: Option<PathBuf>,
+    /// Set `Content-Length` to the length of the edited body (or add one),
+    /// changing no other byte.
+    #[arg(long)]
+    update_content_length: bool,
 }
 
 pub fn run(command: InterceptCommand, globals: &Globals) -> ExitCode {
@@ -400,6 +404,19 @@ fn edit(args: &EditArgs, globals: &Globals) -> ExitCode {
         eprintln!("hiccup: the edited message is empty; use `hiccup intercept drop` to drop it");
         return ExitCode::FAILURE;
     }
+    let edited = if args.update_content_length {
+        let Some((item, _)) = fetch(globals, args.id) else {
+            return ExitCode::FAILURE;
+        };
+        let kind = if item.summary.direction == "response" {
+            MessageKind::Response
+        } else {
+            MessageKind::Request
+        };
+        hiccup_core::edit::update_content_length(&edited, kind)
+    } else {
+        edited
+    };
     let params = ForwardParams {
         id: args.id,
         raw: Some(edited.clone()),

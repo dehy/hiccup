@@ -172,9 +172,12 @@ final class HistoryModel: ObservableObject {
     }
 
     /// The upstream host, without its port.
-    static func host(_ s: HistorySummary) -> String {
-        guard let colon = s.upstream.lastIndex(of: ":") else { return s.upstream }
-        return String(s.upstream[..<colon])
+    static func host(_ s: HistorySummary) -> String { host(s.upstream) }
+
+    /// A `host:port`'s host.
+    static func host(_ upstream: String) -> String {
+        guard let colon = upstream.lastIndex(of: ":") else { return upstream }
+        return String(upstream[..<colon])
     }
 
     private func params(before: UInt64?, after: UInt64? = nil) -> HistoryListParams {

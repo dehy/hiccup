@@ -3,7 +3,7 @@
 //! Opt-in request helpers of the repeater. Each returns new bytes and leaves
 //! everything it does not need to change as it was.
 
-use hiccup_http::{Limits, RequestHead, ResponseHead, Span};
+use hiccup_http::{Head, Limits, RequestHead, ResponseHead, Span};
 
 use crate::{AbsoluteTarget, SendTarget};
 
@@ -21,11 +21,21 @@ fn splice(raw: &[u8], mut edits: Vec<(Span, Vec<u8>)>) -> Vec<u8> {
     out
 }
 
-/// `request` with its `Content-Length` values set to the length of what
-/// follows the head, or with one added if there is none and there is a body.
-/// `None` if nothing changes, the head is incomplete or the body is chunked.
-pub(crate) fn update_content_length(request: &[u8], limits: &Limits) -> Option<Vec<u8>> {
-    let head = RequestHead::parse(request, limits).ok()??;
+/// `message` (a request, or a `response`) with its `Content-Length` values
+/// set to the length of what follows the head, or with one added if there
+/// is none and there is a body. Every other byte stays as it was. `None` if
+/// nothing changes, the head is incomplete or the body is chunked.
+#[must_use]
+pub fn update_content_length(message: &[u8], response: bool, limits: &Limits) -> Option<Vec<u8>> {
+    let (as_request, as_response);
+    let head: &Head = if response {
+        as_response = ResponseHead::parse(message, limits).ok()??;
+        &as_response
+    } else {
+        as_request = RequestHead::parse(message, limits).ok()??;
+        &as_request
+    };
+    let request = message;
     if head.get("transfer-encoding").is_some() {
         return None;
     }
@@ -157,7 +167,7 @@ mod tests {
     const LIMITS: Limits = Limits::DEFAULT;
 
     fn cl(raw: &[u8]) -> Option<String> {
-        update_content_length(raw, &LIMITS).map(|b| String::from_utf8(b).unwrap())
+        update_content_length(raw, false, &LIMITS).map(|b| String::from_utf8(b).unwrap())
     }
 
     #[test]
@@ -182,6 +192,16 @@ mod tests {
             None
         );
         assert_eq!(cl(b"POST / HTTP/1.1\r\nContent-Length: 1"), None, "no head");
+        // A response, as an intercepted one is edited.
+        let fixed = update_content_length(
+            b"HTTP/1.1 200 OK\r\nContent-Length: 2\r\n\r\nhello",
+            true,
+            &LIMITS,
+        );
+        assert_eq!(
+            fixed.as_deref(),
+            Some(&b"HTTP/1.1 200 OK\r\nContent-Length: 5\r\n\r\nhello"[..])
+        );
     }
 
     fn target(host: &str, port: u16, tls: bool) -> SendTarget {

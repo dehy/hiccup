@@ -334,6 +334,15 @@ pub fn message_bytes(text: String, body_newline: Newline) -> Vec<u8> {
     hiccup_core::text::decode(&text, newline)
 }
 
+/// `raw` with its `Content-Length` set to the length of its body (or one
+/// added), every other byte as it was: the opt-in helper of the message
+/// editor (ADR 0003). Unchanged if it is right, chunked or incomplete.
+#[uniffi::export]
+#[must_use]
+pub fn update_content_length(raw: Vec<u8>, kind: MessageKind) -> Vec<u8> {
+    hiccup_core::edit::update_content_length(&raw, kind)
+}
+
 /// `raw` as a hex dump: offset, 16 bytes in hex, then the printable ASCII.
 #[uniffi::export]
 #[must_use]
