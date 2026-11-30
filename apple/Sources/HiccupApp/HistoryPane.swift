@@ -4,12 +4,34 @@ import AppKit
 import Hiccup
 import SwiftUI
 
-/// The recorded exchanges: a filter bar, the list, and a context menu.
+/// The recorded exchanges: a filter bar, the list, a context menu, and the
+/// selected exchange's messages below.
 struct HistoryPane: View {
     @ObservedObject var history: HistoryModel
     @State private var selection = Set<UInt64>()
 
     var body: some View {
+        VSplitView {
+            list
+                .frame(minHeight: 160)
+            ExchangeView(item: history.selected)
+                .frame(minHeight: 160)
+        }
+        .onChange(of: selection) { ids in
+            Task { await history.select(ids.count == 1 ? ids.first : nil) }
+        }
+        .toolbar {
+            Button {
+                export()
+            } label: {
+                Label("Export…", systemImage: "square.and.arrow.up")
+            }
+            .help("Export what the filter shows, as hiccup history export does")
+        }
+        .task { await history.reload() }
+    }
+
+    private var list: some View {
         VStack(spacing: 0) {
             FilterBar(history: history)
                 .padding(8)
@@ -62,15 +84,6 @@ struct HistoryPane: View {
                     .textSelection(.enabled)
             }
         }
-        .toolbar {
-            Button {
-                export()
-            } label: {
-                Label("Export…", systemImage: "square.and.arrow.up")
-            }
-            .help("Export what the filter shows, as hiccup history export does")
-        }
-        .task { await history.reload() }
     }
 
     private func export() {
@@ -79,6 +92,30 @@ struct HistoryPane: View {
         panel.nameFieldStringValue = "history.jsonl"
         guard panel.runModal() == .OK, let url = panel.url else { return }
         Task { await history.export(to: url) }
+    }
+}
+
+/// The selected exchange: its request and response, side by side.
+private struct ExchangeView: View {
+    let item: HistoryItem?
+
+    var body: some View {
+        if let item {
+            HSplitView {
+                MessageView(
+                    title: item.summary.requestEdited ? "Request, as received (edited before it was sent)" : "Request",
+                    kind: .request,
+                    raw: .constant(item.received))
+                MessageView(
+                    title: item.summary.responseEdited ? "Response, as received (edited before it was delivered)" : "Response",
+                    kind: .response,
+                    raw: .constant(item.response))
+            }
+        } else {
+            Text("Select an exchange to see its request and response.")
+                .foregroundStyle(.secondary)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+        }
     }
 }
 
