@@ -14,5 +14,6 @@ mod instance;
 mod message;
 mod params;
 mod project;
+pub mod text;
 
 pub use instance::Instance;

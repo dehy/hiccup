@@ -1010,6 +1010,7 @@ dependencies = [
  "hiccup-http",
  "hiccup-proxy",
  "hiccup-store",
+ "proptest",
  "regex",
  "serde",
  "serde_json",
