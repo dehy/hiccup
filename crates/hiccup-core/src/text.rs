@@ -7,8 +7,10 @@
 //!
 //! - CRLF is a newline, and a newline typed in any form (LF, CR, CRLF)
 //!   becomes CRLF again;
+//! - a lone LF is `\x0a` followed by a newline, so LF-only text (a JSON
+//!   body) still reads line by line; `\x0a` swallows the newline after it;
 //! - printable UTF-8 and tabs are themselves;
-//! - every other byte is `\xHH`: a lone CR or LF, invalid UTF-8, control
+//! - every other byte is `\xHH`: a lone CR, invalid UTF-8, control
 //!   characters, and invisible characters that would hide or reorder text
 //!   (zero-width, bidirectional controls);
 //! - a backslash is `\\`.
@@ -95,8 +97,17 @@ pub fn decode(text: &str) -> Vec<u8> {
                     .flatten();
                 match byte {
                     Some((high, low)) => {
-                        out.push(u8::try_from(high * 16 + low).expect("two hex digits"));
+                        let byte = u8::try_from(high * 16 + low).expect("two hex digits");
+                        out.push(byte);
                         chars = ahead;
+                        // The line break that shows a lone LF is not a byte.
+                        if byte == b'\n' {
+                            if chars.next_if_eq(&'\r').is_some() {
+                                chars.next_if_eq(&'\n');
+                            } else {
+                                chars.next_if_eq(&'\n');
+                            }
+                        }
                     }
                     None => out.push(b'\\'),
                 }
@@ -219,6 +230,10 @@ impl Encoder {
             }
             match unit {
                 Unit::Newline => e.push("\n"),
+                Unit::LoneLf => {
+                    e.escape("\\x0a");
+                    e.push("\n");
+                }
                 Unit::Char(c) => e.push(c.encode_utf8(&mut [0; 4])),
                 Unit::Backslash => e.escape("\\\\"),
                 Unit::Escaped => {
@@ -252,6 +267,8 @@ impl Encoder {
 enum Unit {
     /// CRLF.
     Newline,
+    /// An LF without its CR: `\x0a` and a newline.
+    LoneLf,
     Char(char),
     Backslash,
     /// Bytes shown as `\xHH`.
@@ -262,6 +279,7 @@ enum Unit {
 fn unit(rest: &[u8]) -> (usize, Unit) {
     match rest {
         [b'\r', b'\n', ..] => (2, Unit::Newline),
+        [b'\n', ..] => (1, Unit::LoneLf),
         [b'\\', ..] => (1, Unit::Backslash),
         [b'\t', ..] => (1, Unit::Char('\t')),
         [b, ..] if b.is_ascii() => {
@@ -310,7 +328,7 @@ mod tests {
         let raw = b"POST /a HTTP/1.1\r\nHost: h\r\n\r\n{\"a\":1,\n\"b\":\"\xff\\\"}";
         assert_eq!(
             encode(raw),
-            "POST /a HTTP/1.1\nHost: h\n\n{\"a\":1,\\x0a\"b\":\"\\xff\\\\\"}"
+            "POST /a HTTP/1.1\nHost: h\n\n{\"a\":1,\\x0a\n\"b\":\"\\xff\\\\\"}"
         );
         assert_eq!(decode(&encode(raw)), raw);
     }
@@ -326,6 +344,8 @@ mod tests {
     fn typed_text_is_read_leniently() {
         // Any newline is CRLF; a stray backslash stays.
         assert_eq!(decode("a\nb\rc\r\nd"), b"a\r\nb\r\nc\r\nd");
+        // \x0a is an LF, with or without the newline that follows it.
+        assert_eq!(decode("a\\x0a\nb\\x0a\r\nc\\x0ad\\x0a\n\ne"), b"a\nb\nc\nd\n\r\ne");
         assert_eq!(decode("C:\\dir \\x4 \\xZZ \\x41"), b"C:\\dir \\x4 \\xZZ A");
     }
 

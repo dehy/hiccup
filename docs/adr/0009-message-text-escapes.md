@@ -25,12 +25,13 @@ Escapes, in `hiccup_core::text`, which the bindings expose as `message_text`, `m
 
 - **Bytes to text (`message_text`):**
   - CRLF is a newline.
+  - A lone LF is `\x0a` followed by a newline. The marker keeps it apart from CRLF; the newline keeps an LF-only body, like pretty-printed JSON, readable line by line.
   - Printable UTF-8 and tabs are themselves.
-  - Every other byte is `\xHH`: a lone CR or LF, invalid UTF-8, control characters, and the characters that hide or reorder text (soft hyphen, zero-width characters, line and paragraph separators, bidirectional controls, word joiners, BOM).
+  - Every other byte is `\xHH`: a lone CR, invalid UTF-8, control characters, and the characters that hide or reorder text (soft hyphen, zero-width characters, line and paragraph separators, bidirectional controls, word joiners, BOM).
   - A backslash is `\\`.
 - **Text to bytes (`message_bytes`):**
   - A newline in any form (LF, CR, CRLF) is CRLF.
-  - `\xHH` is that byte, and `\\` a backslash.
+  - `\xHH` is that byte, and `\\` a backslash. `\x0a` also takes the newline that follows it, if any: that newline only shows the LF.
   - Typed text is read leniently: a backslash followed by anything else is itself, so `C:\dir` needs no escaping.
 - **Round trip:** `message_bytes(message_text(raw).text)` is `raw` for any bytes, and a property test checks it.
 - **Highlighting:** `message_text` also returns where each part of the message is (start line, header names and values, extra bytes, anomalies, escapes) as ranges of the text in UTF-16 code units, from `message.parse`. The apps draw from those ranges and parse nothing.
@@ -40,4 +41,4 @@ Escapes, in `hiccup_core::text`, which the bindings expose as `message_text`, `m
 
 - The three apps show and edit a message the same way, and anomalies stand out: a lone LF in a head or a bidirectional override in a header is visible, not silent.
 - Typing a newline always gives CRLF. To send a bare LF, the user types `\x0a`.
-- An LF-only body is harder to read in the raw view. If that proves painful, a read-only "pretty" view of the body can come later, without changing what the editor sends.
+- An LF-only body reads line by line, with a `\x0a` at the end of each line. A read-only "pretty" view of the body can come later, without changing what the editor sends.
