@@ -14,11 +14,14 @@ use hiccup_control::api::{ProxyStartParams, ProxyStatus};
 use hiccup_ffi::{Event, EventListener, Hiccup, HiccupError};
 use tokio::sync::mpsc;
 
+use crate::history::History;
+
 /// Opens `path` in a new window, creating the project if needed.
 pub fn open(app: &adw::Application, path: PathBuf) {
     let project = Rc::new(Project::new(&path));
     let stack = gtk::Stack::new();
     stack.add_titled(&project.view.page, Some("proxy"), "Proxy");
+    stack.add_titled(&project.view.history, Some("history"), "History");
     stack.add_titled(
         &planned("Repeater tabs come to the app in M6. <tt>hiccup repeater</tt> works today."),
         Some("repeater"),
@@ -50,8 +53,8 @@ pub fn open(app: &adw::Application, path: PathBuf) {
     let window = adw::ApplicationWindow::builder()
         .application(app)
         .title(title)
-        .default_width(900)
-        .default_height(560)
+        .default_width(1100)
+        .default_height(640)
         .content(&content)
         .build();
 
@@ -88,12 +91,16 @@ struct Project {
     unserved: RefCell<Option<String>>,
     /// The CLI stopped the instance (`hiccup instance stop`).
     stopped: Cell<bool>,
+    /// The History pane, once the project is open.
+    history: RefCell<Option<Rc<History>>>,
     view: View,
 }
 
 /// The Proxy pane's widgets.
 struct View {
     page: adw::PreferencesPage,
+    /// Holds the History pane once the project is open.
+    history: gtk::Box,
     controls: adw::PreferencesGroup,
     state: adw::ActionRow,
     toggle: gtk::Button,
@@ -136,8 +143,10 @@ impl Project {
             error: RefCell::default(),
             unserved: RefCell::default(),
             stopped: Cell::new(false),
+            history: RefCell::default(),
             view: View {
                 page,
+                history: gtk::Box::new(gtk::Orientation::Vertical, 0),
                 controls,
                 state,
                 toggle,
@@ -165,6 +174,9 @@ impl Project {
             Some(path.display().to_string()),
         )?;
         *self.hiccup.borrow_mut() = Some(hiccup.clone());
+        let (history, pane) = History::new(hiccup.clone());
+        self.view.history.append(&pane);
+        *self.history.borrow_mut() = Some(history);
         let (events, mut received) = mpsc::unbounded_channel();
         let subscription = hiccup.subscribe(Arc::new(Listener(events)));
         let project = self.clone();
@@ -172,9 +184,18 @@ impl Project {
         glib::spawn_future_local(async move {
             let _subscription = subscription;
             while let Some(event) = received.recv().await {
-                if let Event::ProxyState { event } = event {
-                    *project.proxy.borrow_mut() = Some(event);
-                    project.render();
+                match event {
+                    Event::ProxyState { event } => {
+                        *project.proxy.borrow_mut() = Some(event);
+                        project.render();
+                    }
+                    Event::HistoryRecorded { .. } | Event::Lagged { .. } => {
+                        let history = project.history.borrow().clone();
+                        if let Some(history) = history {
+                            glib::spawn_future_local(history.refresh());
+                        }
+                    }
+                    _ => {}
                 }
             }
         });

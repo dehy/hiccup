@@ -8,9 +8,9 @@ Browse and filter captured traffic in the three apps. macOS leads; the feature i
 
 ## Tasks
 
-- [ ] A virtualized list over paginated core queries: SwiftUI `Table` (macOS), `ListView`/`ItemsRepeater` (Windows), `GtkColumnView` (Linux)
-- [ ] Filter bar (host, method, status, MIME, search, scope); live updates from events
-- [ ] Context menu: send to Repeater, copy as raw/curl, add host to scope
+- [x] A virtualized list over paginated core queries: SwiftUI `Table` (macOS), `ListView`/`ItemsRepeater` (Windows), `GtkColumnView` (Linux)
+- [x] Filter bar (host, method, status, MIME, search, scope); live updates from events
+- [x] Context menu: send to Repeater, copy as raw/curl, add host to scope
 
 ## Acceptance criteria
 

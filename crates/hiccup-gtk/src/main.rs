@@ -6,6 +6,8 @@
 #[cfg(target_os = "linux")]
 mod app;
 #[cfg(target_os = "linux")]
+mod history;
+#[cfg(target_os = "linux")]
 mod project;
 
 #[cfg(target_os = "linux")]
