@@ -28,13 +28,13 @@ A cell gives the app's entry point once the feature works there, or the mileston
 
 | Feature | CLI | macOS | Windows | Linux |
 |---------|-----|-------|---------|-------|
-| List and filter recorded exchanges | `hiccup history list` | History pane: the filter bar (host, method, status, MIME, search, In scope); new exchanges appear live | M4 | M4 |
+| List and filter recorded exchanges | `hiccup history list` | History pane: the filter bar (host, method, status, MIME, search, In scope); new exchanges appear live | History pane: the filter bar (host, method, status, MIME, search, In scope); new exchanges appear live | M4 |
 | Show an exchange, byte for byte | `hiccup history show` | M4 | M4 | M4 |
-| Copy a request as a curl command | `hiccup history show ID --curl` | History pane: right-click > Copy as curl | M4 | M4 |
-| Copy a request as received | `hiccup history show ID --request` | History pane: right-click > Copy Raw Request | M4 | M4 |
-| Send an exchange to the Repeater | `hiccup repeater new --from-history ID` | History pane: right-click > Send to Repeater | M4 | M4 |
-| Add an exchange's host to the scope | `hiccup scope add --host HOST` | History pane: right-click > Add Host to Scope | M4 | M4 |
-| Export the history | `hiccup history export` | History pane: Export… in the toolbar, of what the filter shows | M4 | M4 |
+| Copy a request as a curl command | `hiccup history show ID --curl` | History pane: right-click > Copy as curl | History pane: right-click > Copy as curl | M4 |
+| Copy a request as received | `hiccup history show ID --request` | History pane: right-click > Copy Raw Request | History pane: right-click > Copy Raw Request | M4 |
+| Send an exchange to the Repeater | `hiccup repeater new --from-history ID` | History pane: right-click > Send to Repeater | History pane: right-click > Send to Repeater | M4 |
+| Add an exchange's host to the scope | `hiccup scope add --host HOST` | History pane: right-click > Add Host to Scope | History pane: right-click > Add Host to Scope | M4 |
+| Export the history | `hiccup history export` | History pane: Export… in the toolbar, of what the filter shows | History pane: Export… above the list, of what the filter shows | M4 |
 
 ## Intercept
 
