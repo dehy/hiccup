@@ -25,6 +25,7 @@ use hiccup_control::api::{
 };
 use hiccup_control::{Handler, Registry, RpcError};
 use hiccup_core::Instance;
+use tokio::io::AsyncWriteExt;
 use tokio::sync::broadcast::error::RecvError;
 use tokio::task::JoinHandle;
 use tokio_util::sync::CancellationToken;
@@ -574,13 +575,11 @@ impl Hiccup {
                 code: hiccup_control::ErrorCode::Failed as i64,
                 message: format!("cannot write {path}: {e}"),
             };
-            let mut file = std::fs::OpenOptions::new();
+            let mut file = tokio::fs::OpenOptions::new();
             file.write(true).create(true).truncate(true);
             #[cfg(unix)]
-            std::os::unix::fs::OpenOptionsExt::mode(&mut file, 0o600);
-            // shortcut: blocking writes on the core's runtime; fine for a
-            // one-off export, move to spawn_blocking if exports grow large.
-            let mut out = std::io::BufWriter::new(file.open(&path).map_err(failed)?);
+            file.mode(0o600);
+            let mut out = tokio::io::BufWriter::new(file.open(&path).await.map_err(failed)?);
             let mut page = HistoryListParams {
                 limit: Some(1000),
                 ..params
@@ -592,14 +591,15 @@ impl Hiccup {
                 page.before = Some(last.id);
                 for summary in &items {
                     let item = i.history_show(summary.id).await?;
-                    serde_json::to_writer(&mut out, &item)
+                    let mut line = serde_json::to_vec(&item)
                         .map_err(std::io::Error::from)
                         .map_err(failed)?;
-                    std::io::Write::write_all(&mut out, b"\n").map_err(failed)?;
+                    line.push(b'\n');
+                    out.write_all(&line).await.map_err(failed)?;
                     count += 1;
                 }
             }
-            std::io::Write::flush(&mut out).map_err(failed)?;
+            out.flush().await.map_err(failed)?;
             Ok(count)
         })
         .await?
