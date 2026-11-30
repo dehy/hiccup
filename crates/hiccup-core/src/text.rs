@@ -128,11 +128,9 @@ pub fn decode(text: &str, body_newline: Newline) -> Vec<u8> {
                         // Where a newline is CRLF, the line break that shows
                         // a lone LF is not a byte.
                         if byte == b'\n' && crlf_here {
-                            if chars.next_if_eq(&'\r').is_some() {
-                                chars.next_if_eq(&'\n');
-                            } else {
-                                chars.next_if_eq(&'\n');
-                            }
+                            // LF, CR or CRLF.
+                            chars.next_if_eq(&'\r');
+                            chars.next_if_eq(&'\n');
                         }
                     }
                     None => out.push(b'\\'),
