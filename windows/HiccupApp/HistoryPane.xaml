@@ -1,0 +1,114 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
+<!-- The recorded exchanges: a filter bar, the list, and a context menu. -->
+<UserControl
+    x:Class="HiccupApp.HistoryPane"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:local="using:HiccupApp">
+    <UserControl.Resources>
+        <!-- The header and every row share these widths. -->
+        <!-- Host, Target and MIME share what the others leave. -->
+        <GridLength x:Key="IdWidth">60</GridLength>
+        <GridLength x:Key="MethodWidth">70</GridLength>
+        <GridLength x:Key="HostWidth">*</GridLength>
+        <GridLength x:Key="TargetWidth">2*</GridLength>
+        <GridLength x:Key="StatusWidth">55</GridLength>
+        <GridLength x:Key="MimeWidth">0.8*</GridLength>
+        <GridLength x:Key="SizeWidth">70</GridLength>
+        <GridLength x:Key="TimeWidth">70</GridLength>
+    </UserControl.Resources>
+    <Grid RowDefinitions="Auto,Auto,*,Auto">
+        <!-- The fields keep a usable width; below it, the bar scrolls sideways. -->
+        <ScrollViewer HorizontalScrollMode="Auto" HorizontalScrollBarVisibility="Auto"
+                      VerticalScrollMode="Disabled" VerticalScrollBarVisibility="Disabled" SizeChanged="FitBar">
+            <Grid x:Name="Bar" Padding="8" ColumnSpacing="8" HorizontalAlignment="Left" ColumnDefinitions="2*,*,*,1.5*,3*,Auto,Auto,Auto">
+                <TextBox x:Name="HostBox" MinWidth="100" PlaceholderText="Host" KeyDown="ApplyOnEnter" />
+                <TextBox x:Name="MethodBox" MinWidth="70" Grid.Column="1" PlaceholderText="Method" KeyDown="ApplyOnEnter" />
+                <TextBox x:Name="StatusBox" MinWidth="70" Grid.Column="2" PlaceholderText="Status" KeyDown="ApplyOnEnter" />
+                <TextBox x:Name="MimeBox" MinWidth="80" Grid.Column="3" PlaceholderText="MIME" KeyDown="ApplyOnEnter" />
+                <TextBox x:Name="SearchBox" MinWidth="100" Grid.Column="4" PlaceholderText="Search" KeyDown="ApplyOnEnter"
+                         ToolTipService.ToolTip="Text found in the request or the response, case-sensitive" />
+                <CheckBox x:Name="InScopeBox" Grid.Column="5" Content="In scope" MinWidth="0" Click="ApplyScope" />
+                <Button Grid.Column="6" Content="Clear" Click="Clear" />
+                <Button Grid.Column="7" Content="Export…" Click="Export"
+                        ToolTipService.ToolTip="Export what the filter shows, as hiccup history export does" />
+            </Grid>
+        </ScrollViewer>
+        <!-- The list scrolls both ways once the pane is narrower than the
+             table; the header follows it sideways. -->
+        <!-- The list drives it; its own scroll bar stays hidden. -->
+        <ScrollViewer x:Name="HeaderScroller" Grid.Row="1" HorizontalScrollMode="Disabled"
+                      HorizontalScrollBarVisibility="Hidden" VerticalScrollMode="Disabled"
+                      VerticalScrollBarVisibility="Disabled">
+            <Grid x:Name="Header" Padding="4,4" ColumnSpacing="8" HorizontalAlignment="Left" BorderThickness="0,1,0,1"
+                  BorderBrush="{ThemeResource DividerStrokeColorDefaultBrush}">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="{StaticResource IdWidth}" />
+                    <ColumnDefinition Width="{StaticResource MethodWidth}" />
+                    <ColumnDefinition Width="{StaticResource HostWidth}" />
+                    <ColumnDefinition Width="{StaticResource TargetWidth}" />
+                    <ColumnDefinition Width="{StaticResource StatusWidth}" />
+                    <ColumnDefinition Width="{StaticResource MimeWidth}" />
+                    <ColumnDefinition Width="{StaticResource SizeWidth}" />
+                    <ColumnDefinition Width="{StaticResource TimeWidth}" />
+                </Grid.ColumnDefinitions>
+                <TextBlock Text="#" Style="{StaticResource CaptionTextBlockStyle}" TextWrapping="NoWrap" />
+                <TextBlock Grid.Column="1" Text="Method" Style="{StaticResource CaptionTextBlockStyle}" TextWrapping="NoWrap" />
+                <TextBlock Grid.Column="2" Text="Host" Style="{StaticResource CaptionTextBlockStyle}" TextWrapping="NoWrap" />
+                <TextBlock Grid.Column="3" Text="Target" Style="{StaticResource CaptionTextBlockStyle}" TextWrapping="NoWrap" />
+                <TextBlock Grid.Column="4" Text="Status" Style="{StaticResource CaptionTextBlockStyle}" TextWrapping="NoWrap" />
+                <TextBlock Grid.Column="5" Text="MIME" Style="{StaticResource CaptionTextBlockStyle}" TextWrapping="NoWrap" />
+                <TextBlock Grid.Column="6" Text="Size" Style="{StaticResource CaptionTextBlockStyle}" TextWrapping="NoWrap" />
+                <TextBlock Grid.Column="7" Text="Time" Style="{StaticResource CaptionTextBlockStyle}" TextWrapping="NoWrap" />
+            </Grid>
+        </ScrollViewer>
+        <ListView x:Name="List" Grid.Row="2" SelectionMode="Extended" SizeChanged="FitTable"
+                  ScrollViewer.HorizontalScrollMode="Enabled" ScrollViewer.HorizontalScrollBarVisibility="Auto"
+                  ContainerContentChanging="NearTheEnd">
+            <ListView.ItemContainerStyle>
+                <Style TargetType="ListViewItem">
+                    <Setter Property="MinHeight" Value="28" />
+                    <Setter Property="Padding" Value="4,0" />
+                    <!-- Rows span the width, so the columns line up with the header. -->
+                    <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                </Style>
+            </ListView.ItemContainerStyle>
+            <ListView.ItemTemplate>
+                <DataTemplate x:DataType="local:HistoryRow">
+                    <Grid ColumnSpacing="8">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="{StaticResource IdWidth}" />
+                            <ColumnDefinition Width="{StaticResource MethodWidth}" />
+                            <ColumnDefinition Width="{StaticResource HostWidth}" />
+                            <ColumnDefinition Width="{StaticResource TargetWidth}" />
+                            <ColumnDefinition Width="{StaticResource StatusWidth}" />
+                            <ColumnDefinition Width="{StaticResource MimeWidth}" />
+                            <ColumnDefinition Width="{StaticResource SizeWidth}" />
+                            <ColumnDefinition Width="{StaticResource TimeWidth}" />
+                        </Grid.ColumnDefinitions>
+                        <Grid.ContextFlyout>
+                            <MenuFlyout>
+                                <MenuFlyoutItem Text="Send to Repeater" Tag="repeater" Click="Act" />
+                                <MenuFlyoutSeparator />
+                                <MenuFlyoutItem Text="Copy Raw Request" Tag="raw" Click="Act" />
+                                <MenuFlyoutItem Text="Copy as curl" Tag="curl" Click="Act" />
+                                <MenuFlyoutSeparator />
+                                <MenuFlyoutItem Text="Add Host to Scope" Tag="scope" Click="Act" />
+                            </MenuFlyout>
+                        </Grid.ContextFlyout>
+                        <TextBlock Text="{x:Bind Id}" />
+                        <TextBlock Grid.Column="1" Text="{x:Bind Method}" TextTrimming="CharacterEllipsis" />
+                        <TextBlock Grid.Column="2" Text="{x:Bind Host}" TextTrimming="CharacterEllipsis" />
+                        <TextBlock Grid.Column="3" Text="{x:Bind Target}" TextTrimming="CharacterEllipsis" />
+                        <TextBlock Grid.Column="4" Text="{x:Bind Status}" />
+                        <TextBlock Grid.Column="5" Text="{x:Bind Mime}" TextTrimming="CharacterEllipsis" />
+                        <TextBlock Grid.Column="6" Text="{x:Bind Size}" />
+                        <TextBlock Grid.Column="7" Text="{x:Bind Time}" />
+                    </Grid>
+                </DataTemplate>
+            </ListView.ItemTemplate>
+        </ListView>
+        <InfoBar x:Name="NoticeBar" Grid.Row="3" Severity="Informational" IsOpen="False" />
+    </Grid>
+</UserControl>

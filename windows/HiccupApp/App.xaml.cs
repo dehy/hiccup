@@ -25,6 +25,17 @@ public partial class App : Application
         Show(project is null ? new WelcomeWindow() : new ProjectWindow(Path.GetFullPath(project)));
     }
 
+    /// Sizes `window` in device-independent pixels: AppWindow counts
+    /// physical ones, which a scaled display makes smaller.
+    public static void Resize(Window window, int width, int height)
+    {
+        var scale = GetDpiForWindow(WinRT.Interop.WindowNative.GetWindowHandle(window)) / 96.0;
+        window.AppWindow.Resize(new Windows.Graphics.SizeInt32((int)(width * scale), (int)(height * scale)));
+    }
+
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    private static extern uint GetDpiForWindow(IntPtr hwnd);
+
     public static void Show(Window window)
     {
         window.AppWindow.SetIcon(Path.Combine(AppContext.BaseDirectory, "Assets", "Hiccup.ico"));
