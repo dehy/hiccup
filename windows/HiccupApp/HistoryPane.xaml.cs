@@ -4,6 +4,7 @@ using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
 using Microsoft.Windows.Storage.Pickers;
+using uniffi.hiccup_control;
 using Windows.System;
 
 namespace HiccupApp;
@@ -31,6 +32,7 @@ public sealed partial class HistoryPane : UserControl
             NoticeBar.IsOpen = true;
         };
         List.ItemsSource = model.Items;
+        RequestView.Visibility = ResponseView.Visibility = Visibility.Collapsed;
         await model.Reload();
     }
 
@@ -86,6 +88,23 @@ public sealed partial class HistoryPane : UserControl
     {
         args.ItemContainer.Width = tableWidth;
         if (model is not null && args.ItemIndex >= model.Items.Count - 50) await model.LoadOlder();
+    }
+
+    // One exchange selected: show its messages below the list.
+    private async void Selected(object sender, SelectionChangedEventArgs e)
+    {
+        var one = List.SelectedItems.Count == 1 ? List.SelectedItems[0] as HistoryRow : null;
+        var item = one is null || model is null ? null : await model.Show(one.Summary.Id);
+        // Another selection may have come while this one loaded.
+        if (one is not null && (List.SelectedItems.Count != 1 || List.SelectedItems[0] != one)) return;
+        var shown = item is null ? Visibility.Collapsed : Visibility.Visible;
+        RequestView.Visibility = ResponseView.Visibility = shown;
+        NoSelection.Visibility = item is null ? Visibility.Visible : Visibility.Collapsed;
+        if (item is null) return;
+        RequestView.Title = item.Summary.RequestEdited ? "Request, as received (edited before it was sent)" : "Request";
+        ResponseView.Title = item.Summary.ResponseEdited ? "Response, as received (edited before it was delivered)" : "Response";
+        RequestView.Show(item.Received, MessageKind.Request);
+        ResponseView.Show(item.Response, MessageKind.Response);
     }
 
     private async void ApplyOnEnter(object sender, KeyRoutedEventArgs e)

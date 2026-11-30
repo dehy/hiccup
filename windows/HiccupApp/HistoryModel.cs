@@ -117,6 +117,20 @@ public sealed class HistoryModel(Hiccup hiccup)
         }
     }
 
+    /// The exchange `id`, with its messages; null if it cannot be read.
+    public async Task<HistoryItem?> Show(ulong id)
+    {
+        try
+        {
+            return await hiccup.HistoryShow(id);
+        }
+        catch (HiccupException e)
+        {
+            Notice?.Invoke(Describe(e));
+            return null;
+        }
+    }
+
     public Task SendToRepeater(HistoryRow row) => Act(async () =>
     {
         var tab = await hiccup.RepeaterNew(new RepeaterNewParams(FromHistory: row.Summary.Id));
