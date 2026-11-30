@@ -9,6 +9,7 @@
 //! control API ([`hiccup_control::Handler`]). The CLI, the daemon and the
 //! desktop apps all drive Hiccup through it.
 
+pub mod curl;
 mod instance;
 mod message;
 mod params;

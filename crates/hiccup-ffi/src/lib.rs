@@ -25,6 +25,7 @@ use hiccup_control::api::{
 };
 use hiccup_control::{Handler, Registry, RpcError};
 use hiccup_core::Instance;
+use tokio::io::AsyncWriteExt;
 use tokio::sync::broadcast::error::RecvError;
 use tokio::task::JoinHandle;
 use tokio_util::sync::CancellationToken;
@@ -193,6 +194,22 @@ pub fn default_data_dir() -> Option<String> {
         .map(PathBuf::from)
         .or_else(|| dirs::data_dir().map(|d| d.join("hiccup")))
         .map(|d| d.display().to_string())
+}
+
+/// `request` (a recorded request, head and body) as a `curl` command for
+/// bash or zsh, sending it to `upstream` (`host:port`), over TLS if `tls`:
+/// "copy as curl", as `hiccup history show --curl` prints it. curl rebuilds
+/// the request, so its bytes may differ.
+///
+/// # Errors
+///
+/// Fails if curl cannot send the request (an incomplete head, a NUL byte).
+#[uniffi::export]
+pub fn curl_command(request: Vec<u8>, tls: bool, upstream: String) -> Result<String, HiccupError> {
+    hiccup_core::curl::command(&request, tls, &upstream).map_err(|message| HiccupError::Failed {
+        code: hiccup_control::ErrorCode::InvalidParams as i64,
+        message,
+    })
 }
 
 /// A Hiccup instance in this process, with its own runtime: the UI thread
@@ -540,6 +557,54 @@ impl Hiccup {
             .await??)
     }
 
+    /// Writes every exchange matching `params` to the file `path`, newest
+    /// first, one JSON object per line: what `hiccup history export` writes.
+    /// The file is readable by its owner only, as it holds credentials.
+    /// Returns how many exchanges were written.
+    ///
+    /// # Errors
+    ///
+    /// Fails if the file cannot be written, or as `history.list` does.
+    pub async fn history_export(
+        &self,
+        params: HistoryListParams,
+        path: String,
+    ) -> Result<u64, HiccupError> {
+        self.run(move |i| async move {
+            let failed = |e: std::io::Error| HiccupError::Failed {
+                code: hiccup_control::ErrorCode::Failed as i64,
+                message: format!("cannot write {path}: {e}"),
+            };
+            let mut file = tokio::fs::OpenOptions::new();
+            file.write(true).create(true).truncate(true);
+            #[cfg(unix)]
+            file.mode(0o600);
+            let mut out = tokio::io::BufWriter::new(file.open(&path).await.map_err(failed)?);
+            let mut page = HistoryListParams {
+                limit: Some(1000),
+                ..params
+            };
+            let mut count = 0;
+            loop {
+                let items = i.history_list(page.clone()).await?.items;
+                let Some(last) = items.last() else { break };
+                page.before = Some(last.id);
+                for summary in &items {
+                    let item = i.history_show(summary.id).await?;
+                    let mut line = serde_json::to_vec(&item)
+                        .map_err(std::io::Error::from)
+                        .map_err(failed)?;
+                    line.push(b'\n');
+                    out.write_all(&line).await.map_err(failed)?;
+                    count += 1;
+                }
+            }
+            out.flush().await.map_err(failed)?;
+            Ok(count)
+        })
+        .await?
+    }
+
     /// `message.parse`.
     ///
     /// # Errors
@@ -744,6 +809,79 @@ mod tests {
             .unwrap();
         hiccup.close().await.unwrap();
         assert!(default_data_dir().is_some());
+    }
+
+    /// An exchange through the proxy, exported as `hiccup history export`
+    /// writes it, and copied as curl.
+    #[tokio::test]
+    async fn history_is_exported_and_copied_as_curl() {
+        use tokio::io::{AsyncReadExt, AsyncWriteExt};
+
+        let dir = tempfile::tempdir().unwrap();
+        let path = |name: &str| dir.path().join(name).display().to_string();
+        let hiccup = Hiccup::new("t".into(), path("data"), Some(path("p.hiccup"))).unwrap();
+        let origin = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let origin_port = origin.local_addr().unwrap().port();
+        tokio::spawn(async move {
+            let (mut conn, _) = origin.accept().await.unwrap();
+            let mut buf = [0; 1024];
+            let _ = conn.read(&mut buf).await.unwrap();
+            conn.write_all(b"HTTP/1.1 200 OK\r\nContent-Length: 2\r\n\r\nok")
+                .await
+                .unwrap();
+        });
+        let proxy = hiccup
+            .proxy_start(ProxyStartParams {
+                listen: vec!["127.0.0.1:0".into()],
+                ..ProxyStartParams::default()
+            })
+            .await
+            .unwrap()
+            .proxy;
+        let mut client = tokio::net::TcpStream::connect(&proxy.listen[0])
+            .await
+            .unwrap();
+        let request = format!("GET http://127.0.0.1:{origin_port}/x HTTP/1.1\r\nHost: h\r\n\r\n");
+        client.write_all(request.as_bytes()).await.unwrap();
+        let mut response = [0; 64];
+        let _ = client.read(&mut response).await.unwrap();
+
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);
+        let id = loop {
+            let page = hiccup
+                .history_list(HistoryListParams::default())
+                .await
+                .unwrap();
+            if let Some(s) = page.items.first() {
+                break s.id;
+            }
+            assert!(std::time::Instant::now() < deadline, "not recorded");
+            tokio::time::sleep(std::time::Duration::from_millis(20)).await;
+        };
+        let item = hiccup.history_show(id).await.unwrap();
+        let exported = path("export.jsonl");
+        let count = hiccup
+            .history_export(HistoryListParams::default(), exported.clone())
+            .await
+            .unwrap();
+        assert_eq!(count, 1);
+        let text = std::fs::read_to_string(&exported).unwrap();
+        let line: HistoryItem = serde_json::from_str(text.trim_end()).unwrap();
+        assert_eq!(line, item);
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            let mode = std::fs::metadata(&exported).unwrap().permissions().mode();
+            assert_eq!(mode & 0o777, 0o600);
+        }
+
+        let curl = curl_command(item.forwarded, item.summary.tls, item.summary.upstream).unwrap();
+        assert_eq!(
+            curl,
+            format!("curl -H 'Host: h' http://127.0.0.1:{origin_port}/x")
+        );
+        assert!(curl_command(b"GET".to_vec(), false, "h:80".into()).is_err());
+        hiccup.close().await.unwrap();
     }
 
     /// Every function, as Swift and C# call them; errors come back typed.
