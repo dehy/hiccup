@@ -1,24 +1,38 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-//! A message as editable text, and back, byte for byte.
+//! A message as editable text, and back, byte for byte (ADR 0009).
 //!
 //! Text widgets rewrite line endings and cannot hold invalid UTF-8, so the
 //! apps show a message through this codec:
 //!
-//! - CRLF is a newline, and a newline typed in any form (LF, CR, CRLF)
-//!   becomes CRLF again;
-//! - a lone LF is `\x0a` followed by a newline, so LF-only text (a JSON
-//!   body) still reads line by line; `\x0a` swallows the newline after it;
+//! - in the head (up to the first empty line), CRLF is a newline;
+//! - in the body, a newline is the body's own line ending, [`Newline`]:
+//!   the more common of CRLF and LF in it, or, if it has neither, CRLF for
+//!   `multipart/*` and LF otherwise;
+//! - a newline typed back, in any form (LF, CR, CRLF), is that ending;
+//! - the other ending stays visible: a lone LF where a newline is CRLF is
+//!   `\x0a` then a newline (`\x0a` takes the newline after it), a CRLF in
+//!   an LF body is `\x0d` then a newline;
 //! - printable UTF-8 and tabs are themselves;
 //! - every other byte is `\xHH`: a lone CR, invalid UTF-8, control
 //!   characters, and invisible characters that would hide or reorder text
 //!   (zero-width, bidirectional controls);
 //! - a backslash is `\\`.
 //!
-//! [`decode`] reverses [`encode`] exactly. Typed text is read leniently: a
-//! backslash not followed by `\` or `x` and two hex digits is itself.
+//! [`decode`] reverses [`message`] exactly, given the same [`Newline`].
+//! Typed text is read leniently: a backslash not followed by `\` or `x` and
+//! two hex digits is itself.
 
 use hiccup_control::api::{MessageKind, MessageParseParams};
+
+/// What a newline stands for in a message's body.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Newline {
+    /// CRLF.
+    Crlf,
+    /// LF.
+    Lf,
+}
 
 /// What a span of the text is, for highlighting.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -60,32 +74,43 @@ pub struct Span {
 /// A message as text, with its parts located in that text.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct MessageText {
-    /// The message, as [`encode`] writes it.
+    /// The message as text: see the module.
     pub text: String,
+    /// What a newline stands for in the body: give it back to [`decode`].
+    pub body_newline: Newline,
     /// Its parts, then its anomalies, then its escapes.
     pub spans: Vec<Span>,
     /// Each header's name and value, as text.
     pub headers: Vec<(String, String)>,
 }
 
-/// `raw` as text: see the module.
+/// A piece of a head (a header's value) as text: CRLF is a newline.
 #[must_use]
 pub fn encode(raw: &[u8]) -> String {
-    Encoder::run(raw).text
+    Encoder::run(raw, None).text
 }
 
-/// The bytes `text` stands for: see the module.
+/// The bytes `text` stands for: see the module. `body_newline` is the one
+/// [`message`] gave with the text.
 #[must_use]
-pub fn decode(text: &str) -> Vec<u8> {
+pub fn decode(text: &str, body_newline: Newline) -> Vec<u8> {
     let mut out = Vec::with_capacity(text.len());
+    let mut in_body = false;
     let mut chars = text.chars().peekable();
+    // What a newline is where we are.
+    let newline = |in_body: bool| match (in_body, body_newline) {
+        (true, Newline::Lf) => &b"\n"[..],
+        _ => b"\r\n",
+    };
     while let Some(c) = chars.next() {
+        let crlf_here = newline(in_body) == b"\r\n";
         match c {
-            '\r' => {
-                chars.next_if_eq(&'\n');
-                out.extend_from_slice(b"\r\n");
+            '\r' | '\n' => {
+                if c == '\r' {
+                    chars.next_if_eq(&'\n');
+                }
+                out.extend_from_slice(newline(in_body));
             }
-            '\n' => out.extend_from_slice(b"\r\n"),
             '\\' => {
                 if chars.next_if_eq(&'\\').is_some() {
                     out.push(b'\\');
@@ -100,8 +125,9 @@ pub fn decode(text: &str) -> Vec<u8> {
                         let byte = u8::try_from(high * 16 + low).expect("two hex digits");
                         out.push(byte);
                         chars = ahead;
-                        // The line break that shows a lone LF is not a byte.
-                        if byte == b'\n' {
+                        // Where a newline is CRLF, the line break that shows
+                        // a lone LF is not a byte.
+                        if byte == b'\n' && crlf_here {
                             if chars.next_if_eq(&'\r').is_some() {
                                 chars.next_if_eq(&'\n');
                             } else {
@@ -114,15 +140,51 @@ pub fn decode(text: &str) -> Vec<u8> {
             }
             c => out.extend_from_slice(c.encode_utf8(&mut [0; 4]).as_bytes()),
         }
+        in_body = in_body || head_ended(&out);
     }
     out
+}
+
+/// Whether `bytes` end with an empty line: the end of a head, with LF or
+/// CRLF line endings. [`body_start`] uses the same rule.
+fn head_ended(bytes: &[u8]) -> bool {
+    bytes.ends_with(b"\n\n") || bytes.ends_with(b"\n\r\n")
+}
+
+/// Where the body starts: after the first empty line, if there is one.
+fn body_start(raw: &[u8]) -> Option<usize> {
+    (1..=raw.len()).find(|&end| head_ended(&raw[..end]))
+}
+
+/// The body's line ending: the more common of CRLF and lone LF in it, or,
+/// if neither is, CRLF for `multipart/*` and LF otherwise.
+fn body_newline(raw: &[u8], start: usize) -> Newline {
+    let body = &raw[start..];
+    let lf = body.iter().filter(|&&b| b == b'\n').count();
+    let crlf = body.windows(2).filter(|w| w == b"\r\n").count();
+    match (crlf * 2).cmp(&lf) {
+        std::cmp::Ordering::Greater => Newline::Crlf,
+        std::cmp::Ordering::Less => Newline::Lf,
+        std::cmp::Ordering::Equal => {
+            let head = String::from_utf8_lossy(&raw[..start]).to_ascii_lowercase();
+            let multipart = head
+                .lines()
+                .any(|l| l.starts_with("content-type:") && l.contains("multipart/"));
+            if multipart {
+                Newline::Crlf
+            } else {
+                Newline::Lf
+            }
+        }
+    }
 }
 
 /// `raw` as text, with the parts `message.parse` finds located in it. A
 /// message it cannot parse (a head too large) gets only its escapes.
 #[must_use]
 pub fn message(raw: &[u8], kind: MessageKind) -> MessageText {
-    let encoded = Encoder::run(raw);
+    let body = body_start(raw).map(|start| (start, body_newline(raw, start)));
+    let encoded = Encoder::run(raw, body);
     let at =
         |offset: u64| encoded.offsets[usize::try_from(offset).unwrap_or(usize::MAX).min(raw.len())];
     let mut spans = Vec::new();
@@ -167,6 +229,7 @@ pub fn message(raw: &[u8], kind: MessageKind) -> MessageText {
     spans.extend(encoded.escapes);
     MessageText {
         text: encoded.text,
+        body_newline: body.map_or(Newline::Crlf, |(_, newline)| newline),
         spans,
         headers,
     }
@@ -215,7 +278,8 @@ struct Encoder {
 }
 
 impl Encoder {
-    fn run(raw: &[u8]) -> Self {
+    /// `body`: where the body starts, and its line ending.
+    fn run(raw: &[u8], body: Option<(usize, Newline)>) -> Self {
         let mut e = Self {
             text: String::with_capacity(raw.len()),
             offsets: Vec::with_capacity(raw.len() + 1),
@@ -224,7 +288,8 @@ impl Encoder {
         };
         let mut i = 0;
         while i < raw.len() {
-            let (width, unit) = unit(&raw[i..]);
+            let lf = matches!(body, Some((start, Newline::Lf)) if i >= start);
+            let (width, unit) = unit(&raw[i..], lf);
             for _ in 0..width {
                 e.offsets.push(e.utf16);
             }
@@ -265,9 +330,9 @@ impl Encoder {
 }
 
 enum Unit {
-    /// CRLF.
+    /// The line ending a newline stands for here.
     Newline,
-    /// An LF without its CR: `\x0a` and a newline.
+    /// An LF where a newline is CRLF: `\x0a` and a newline.
     LoneLf,
     Char(char),
     Backslash,
@@ -275,9 +340,13 @@ enum Unit {
     Escaped,
 }
 
-/// The unit at the start of `rest`, and how many bytes it takes.
-fn unit(rest: &[u8]) -> (usize, Unit) {
+/// The unit at the start of `rest`, and how many bytes it takes. `lf`: a
+/// newline is LF here (an LF body), not CRLF.
+fn unit(rest: &[u8], lf: bool) -> (usize, Unit) {
     match rest {
+        // In an LF body, LF is the newline and every CR is escaped.
+        [b'\n', ..] if lf => (1, Unit::Newline),
+        [b'\r', ..] if lf => (1, Unit::Escaped),
         [b'\r', b'\n', ..] => (2, Unit::Newline),
         [b'\n', ..] => (1, Unit::LoneLf),
         [b'\\', ..] => (1, Unit::Backslash),
@@ -323,14 +392,67 @@ mod tests {
     use super::*;
     use proptest::prelude::*;
 
+    fn text(raw: &[u8]) -> (String, Newline) {
+        let m = message(raw, MessageKind::Request);
+        (m.text, m.body_newline)
+    }
+
+    fn back(raw: &[u8]) -> Vec<u8> {
+        let (text, newline) = text(raw);
+        decode(&text, newline)
+    }
+
     #[test]
-    fn a_request_reads_as_text() {
-        let raw = b"POST /a HTTP/1.1\r\nHost: h\r\n\r\n{\"a\":1,\n\"b\":\"\xff\\\"}";
+    fn an_lf_body_reads_line_by_line() {
+        let raw = b"POST /a HTTP/1.1\r\nHost: h\r\n\r\n{\n  \"a\": \"\xff\\\"\r\n}\n";
         assert_eq!(
-            encode(raw),
-            "POST /a HTTP/1.1\nHost: h\n\n{\"a\":1,\\x0a\n\"b\":\"\\xff\\\\\"}"
+            text(raw),
+            (
+                "POST /a HTTP/1.1\nHost: h\n\n{\n  \"a\": \"\\xff\\\\\"\\x0d\n}\n".to_owned(),
+                Newline::Lf
+            )
         );
-        assert_eq!(decode(&encode(raw)), raw);
+        assert_eq!(back(raw), raw);
+    }
+
+    #[test]
+    fn a_crlf_body_keeps_lone_lfs_visible() {
+        let raw = b"POST / HTTP/1.1\r\n\r\na\r\nb\nc\r\n";
+        assert_eq!(
+            text(raw),
+            (
+                "POST / HTTP/1.1\n\na\nb\\x0a\nc\n".to_owned(),
+                Newline::Crlf
+            )
+        );
+        assert_eq!(back(raw), raw);
+    }
+
+    #[test]
+    fn a_body_without_line_endings_follows_its_type() {
+        let form = b"POST / HTTP/1.1\r\nContent-Type: multipart/form-data; boundary=x\r\n\r\n--x";
+        assert_eq!(text(form).1, Newline::Crlf);
+        let json = b"POST / HTTP/1.1\r\nContent-Type: application/json\r\n\r\n{}";
+        assert_eq!(text(json).1, Newline::Lf);
+        // A newline typed in each body is its own ending.
+        assert_eq!(
+            decode("POST / HTTP/1.1\n\n{\n}", Newline::Lf),
+            b"POST / HTTP/1.1\r\n\r\n{\n}"
+        );
+        assert_eq!(
+            decode("POST / HTTP/1.1\n\n--x\n", Newline::Crlf),
+            b"POST / HTTP/1.1\r\n\r\n--x\r\n"
+        );
+    }
+
+    #[test]
+    fn a_bare_lf_head_is_visible() {
+        let raw = b"GET / HTTP/1.1\nHost: h\n\nbody\n";
+        assert_eq!(
+            text(raw).0,
+            "GET / HTTP/1.1\\x0a\nHost: h\\x0a\n\\x0a\nbody\n"
+        );
+        assert_eq!(back(raw), raw);
     }
 
     #[test]
@@ -342,11 +464,17 @@ mod tests {
 
     #[test]
     fn typed_text_is_read_leniently() {
-        // Any newline is CRLF; a stray backslash stays.
-        assert_eq!(decode("a\nb\rc\r\nd"), b"a\r\nb\r\nc\r\nd");
+        // Any newline is CRLF in a head; a stray backslash stays.
+        assert_eq!(decode("a\nb\rc\r\nd", Newline::Lf), b"a\r\nb\r\nc\r\nd");
+        assert_eq!(
+            decode("C:\\dir \\x4 \\xZZ \\x41", Newline::Lf),
+            b"C:\\dir \\x4 \\xZZ A"
+        );
         // \x0a is an LF, with or without the newline that follows it.
-        assert_eq!(decode("a\\x0a\nb\\x0a\r\nc\\x0ad\\x0a\n\ne"), b"a\nb\nc\nd\n\r\ne");
-        assert_eq!(decode("C:\\dir \\x4 \\xZZ \\x41"), b"C:\\dir \\x4 \\xZZ A");
+        assert_eq!(
+            decode("a\\x0a\nb\\x0a\r\nc\\x0ad", Newline::Lf),
+            b"a\nb\nc\nd"
+        );
     }
 
     #[test]
@@ -376,13 +504,17 @@ mod tests {
     proptest! {
         #[test]
         fn any_bytes_come_back(raw in proptest::collection::vec(any::<u8>(), 0..512)) {
-            prop_assert_eq!(decode(&encode(&raw)), raw);
+            prop_assert_eq!(back(&raw), raw);
         }
 
         #[test]
-        fn mostly_text_comes_back(s in "(\\PC|\r\n|\n|\r|\\\\|\\\\x[0-9a-f]{2}){0,64}") {
-            let raw = s.into_bytes();
-            prop_assert_eq!(decode(&encode(&raw)), raw);
+        fn messages_come_back(
+            head in "(\\PC|\r\n|\n|\r|\\\\|\\\\x[0-9a-f]{2}){0,32}",
+            sep in "(\r\n\r\n|\n\n|\n\r\n|\r\n\n)",
+            body in "(\\PC|\r\n|\n|\r|\\\\|\\\\x[0-9a-f]{2}){0,64}",
+        ) {
+            let raw = [head, sep, body].concat().into_bytes();
+            prop_assert_eq!(back(&raw), raw);
         }
     }
 }

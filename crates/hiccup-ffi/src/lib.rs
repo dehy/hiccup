@@ -237,6 +237,15 @@ pub enum SpanKind {
     Escape,
 }
 
+/// What a newline stands for in a message's body (ADR 0009).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, uniffi::Enum)]
+pub enum Newline {
+    /// CRLF.
+    Crlf,
+    /// LF.
+    Lf,
+}
+
 /// A span of a message's text, in UTF-16 code units.
 #[derive(Clone, Debug, PartialEq, Eq, uniffi::Record)]
 pub struct TextSpan {
@@ -263,6 +272,9 @@ pub struct MessageText {
     /// The text: CRLF is a newline, and what text cannot hold is `\xHH`
     /// (a backslash is `\\`). [`message_bytes`] gives the bytes back.
     pub text: String,
+    /// What a newline stands for in the body: give it back to
+    /// [`message_bytes`] with the text.
+    pub body_newline: Newline,
     /// Its parts, anomalies and escapes.
     pub spans: Vec<TextSpan>,
     /// Each header, in order.
@@ -277,6 +289,10 @@ pub fn message_text(raw: Vec<u8>, kind: MessageKind) -> MessageText {
     let m = hiccup_core::text::message(&raw, kind);
     MessageText {
         text: m.text,
+        body_newline: match m.body_newline {
+            hiccup_core::text::Newline::Crlf => Newline::Crlf,
+            hiccup_core::text::Newline::Lf => Newline::Lf,
+        },
         spans: m
             .spans
             .into_iter()
@@ -305,12 +321,17 @@ pub fn message_text(raw: Vec<u8>, kind: MessageKind) -> MessageText {
     }
 }
 
-/// The bytes the text of [`message_text`] stands for, as edited: any newline
-/// is CRLF, `\xHH` is that byte, `\\` a backslash.
+/// The bytes the text of [`message_text`] stands for, as edited: a newline is
+/// CRLF in the head and `body_newline` in the body, `\xHH` is that byte, `\\`
+/// a backslash.
 #[uniffi::export]
 #[must_use]
-pub fn message_bytes(text: String) -> Vec<u8> {
-    hiccup_core::text::decode(&text)
+pub fn message_bytes(text: String, body_newline: Newline) -> Vec<u8> {
+    let newline = match body_newline {
+        Newline::Crlf => hiccup_core::text::Newline::Crlf,
+        Newline::Lf => hiccup_core::text::Newline::Lf,
+    };
+    hiccup_core::text::decode(&text, newline)
 }
 
 /// `raw` as a hex dump: offset, 16 bytes in hex, then the printable ASCII.
@@ -998,14 +1019,22 @@ mod tests {
     fn edited_text_keeps_the_exact_bytes() {
         let raw = b"POST /a HTTP/1.1\r\nHost: h\r\nX: \xff\r\n\r\nline\nnext\\".to_vec();
         let shown = message_text(raw.clone(), MessageKind::Request);
-        assert_eq!(message_bytes(shown.text.clone()), raw);
+        assert_eq!(shown.body_newline, Newline::Lf);
+        let back = |text: String| message_bytes(text, shown.body_newline);
+        assert_eq!(back(shown.text.clone()), raw);
         assert!(shown.spans.iter().any(|s| s.kind == SpanKind::Escape));
         assert_eq!(shown.headers[1].value, "\\xff");
         // A header typed with the platform's newline, in the middle.
         let edited = shown.text.replacen("Host: h\n", "Host: h\rY: typed\n", 1);
         let mut expected = raw.clone();
         expected.splice(27..27, b"Y: typed\r\n".iter().copied());
-        assert_eq!(message_bytes(edited), expected);
+        assert_eq!(back(edited.clone()), expected);
+        // A newline typed in the LF body is an LF.
+        let typed = edited.replacen("line\n", "line\r\nnew\n", 1);
+        let mut expected = expected;
+        let at = expected.len() - b"next\\".len();
+        expected.splice(at..at, b"new\n".iter().copied());
+        assert_eq!(back(typed), expected);
         assert!(hex_dump(raw).starts_with("00000000  50 4f 53 54"));
     }
 
