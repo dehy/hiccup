@@ -46,7 +46,15 @@ scripts/test-windows-app.sh             # launches it and drives it from the CLI
 
 `windows/build/app/win-arm64/Hiccup.exe path\to\project.hiccup` opens a project directly, as on macOS. CI builds the app for x64 and arm64 and drives each one from the CLI.
 
-The Linux app (GTK4 and libadwaita) adds its requirements here with its shell ([#27](https://github.com/dehy/hiccup/issues/27)).
+The Linux app (GTK4 and libadwaita, `crates/hiccup-gtk`) needs GTK 4.10 and libadwaita 1.4 or later with their development files: `libgtk-4-dev libadwaita-1-dev` on Debian and Ubuntu (24.04 or later), `gtk4-devel libadwaita-devel` on Fedora. On macOS and Windows the crate builds a stub, so `cargo build --workspace` needs no GTK there.
+
+```sh
+cargo build -p hiccup-gtk -p hiccup-cli    # target/debug/hiccup-gtk
+scripts/test-linux-app.sh                  # launches it and drives it from the CLI
+xvfb-run -a dbus-run-session -- scripts/test-linux-app.sh    # the same without a desktop (CI, a container)
+```
+
+`target/debug/hiccup-gtk path/to/project.hiccup` opens a project directly; launched again, it opens the project in the running app. CI builds the app on Ubuntu x64 and arm64 and drives it from the CLI, then runs the x64 build on Debian 13 and the current Fedora.
 
 ```sh
 git clone https://github.com/dehy/hiccup.git

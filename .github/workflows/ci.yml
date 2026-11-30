@@ -42,6 +42,9 @@ jobs:
         with:
           persist-credentials: false
       - run: rustup toolchain install
+      - name: Install GTK (the Linux app)
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y libgtk-4-dev libadwaita-1-dev
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
       - run: cargo clippy --workspace --all-targets --all-features --locked -- -D warnings
 
@@ -57,6 +60,9 @@ jobs:
         with:
           persist-credentials: false
       - run: rustup toolchain install
+      - name: Install GTK (the Linux app)
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y libgtk-4-dev libadwaita-1-dev
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
       - run: cargo test --workspace --all-features --locked
 
@@ -124,6 +130,65 @@ jobs:
         shell: bash
         run: scripts/test-windows-app.sh windows/build/app/win-arm64/Hiccup.exe target/aarch64-pc-windows-msvc/debug/hiccup.exe
 
+  linux:
+    name: Linux app (${{ matrix.arch }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { arch: x64, os: ubuntu-latest }
+          - { arch: arm64, os: ubuntu-24.04-arm }
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install
+      - name: Install GTK, Xvfb and the desktop file checker
+        run: sudo apt-get update && sudo apt-get install -y libgtk-4-dev libadwaita-1-dev xvfb dbus desktop-file-utils
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - run: cargo build -p hiccup-gtk -p hiccup-cli --locked
+      - run: desktop-file-validate crates/hiccup-gtk/data/io.github.dehy.hiccup.desktop
+      - name: Launch the app and drive it from the CLI
+        run: xvfb-run -a dbus-run-session -- scripts/test-linux-app.sh
+      - if: matrix.arch == 'x64'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: linux-x64
+          path: |
+            target/debug/hiccup-gtk
+            target/debug/hiccup
+          retention-days: 7
+
+  linux-distros:
+    name: Linux app (${{ matrix.image }})
+    needs: linux
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - image: debian:13
+            install: apt-get update && apt-get install -y libgtk-4-1 libadwaita-1-0 xvfb xauth dbus
+          # The current release: the app must keep up with it. The image is
+          # minimal: GTK needs the GL libraries a desktop install has.
+          - image: fedora:latest
+            install: dnf install -y gtk4 libadwaita xorg-x11-server-Xvfb xauth dbus-daemon libglvnd-gles mesa-dri-drivers
+    runs-on: ubuntu-latest
+    container: ${{ matrix.image }}
+    steps:
+      - run: ${{ matrix.install }}
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # Built on Ubuntu: this tests that the binary runs on the others.
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: linux-x64
+          path: target/debug
+      - run: chmod +x target/debug/hiccup-gtk target/debug/hiccup
+      - name: Launch the app and drive it from the CLI
+        run: xvfb-run -a dbus-run-session -- scripts/test-linux-app.sh
+
   msrv:
     name: MSRV
     runs-on: ubuntu-latest
@@ -136,6 +201,8 @@ jobs:
           msrv="$(sed -n 's/^rust-version = "\(.*\)"$/\1/p' Cargo.toml)"
           echo "MSRV=$msrv" >> "$GITHUB_ENV"
           rustup toolchain install "$msrv" --profile minimal
+      - name: Install GTK (the Linux app)
+        run: sudo apt-get update && sudo apt-get install -y libgtk-4-dev libadwaita-1-dev
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
       - run: cargo +"$MSRV" check --workspace --all-targets --all-features --locked
 
@@ -149,6 +216,8 @@ jobs:
         with:
           persist-credentials: false
       - run: rustup toolchain install
+      - name: Install GTK (the Linux app)
+        run: sudo apt-get update && sudo apt-get install -y libgtk-4-dev libadwaita-1-dev
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
       - run: cargo doc --workspace --no-deps --all-features --locked
 
@@ -174,6 +243,8 @@ jobs:
       - uses: taiki-e/install-action@893d6ee8d714b6c7dfe2bcd94e5759e9a7958a7e # v2.90.10
         with:
           tool: cargo-llvm-cov
+      - name: Install GTK (the Linux app)
+        run: sudo apt-get update && sudo apt-get install -y libgtk-4-dev libadwaita-1-dev
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
       - name: Coverage
         run: |
@@ -237,7 +308,7 @@ jobs:
   ci-ok:
     name: CI OK
     if: always()
-    needs: [fmt, clippy, test, swift, windows, windows-arm64, msrv, docs, deny]
+    needs: [fmt, clippy, test, swift, windows, windows-arm64, linux, linux-distros, msrv, docs, deny]
     runs-on: ubuntu-latest
     steps:
       - name: Check all required jobs passed

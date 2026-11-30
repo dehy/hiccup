@@ -6,24 +6,22 @@ A cell gives the app's entry point once the feature works there, or the mileston
 
 **A pull request that adds a CLI command adds its row.** A test (`every_command_has_a_parity_row` in `crates/hiccup-cli`) fails when a command is missing from this page.
 
-The Linux app starts with its shell, in M3 ([#27](https://github.com/dehy/hiccup/issues/27)).
-
 ## Projects and instances
 
 | Feature | CLI | macOS | Windows | Linux |
 |---------|-----|-------|---------|-------|
-| Open or create a project | `--project FILE`, `hiccup config set project FILE` | File > New Project…, File > Open Project…, or a path given at launch | File > New Project…, File > Open Project…, or a path given at launch | M3 |
-| A temporary project, to try something quickly | `hiccup serve --project "$(mktemp -d)/t.hiccup"` | File > New Temporary Project, or Temporary Project on the welcome window | File > New Temporary Project (Ctrl+Shift+N), or Temporary Project on the welcome window | M3 |
-| Run an instance the CLI drives | `hiccup serve` | Every project window | Every project window | M3 |
-| List and stop running instances | `hiccup instance list`, `hiccup instance stop` | Each window is listed under its project's name; `instance stop` stops it and the window says so | Each window is listed under its project's name; `instance stop` stops it and the window says so | M3 |
+| Open or create a project | `--project FILE`, `hiccup config set project FILE` | File > New Project…, File > Open Project…, or a path given at launch | File > New Project…, File > Open Project…, or a path given at launch | Main menu > New Project…, Open Project…, or a path given at launch |
+| A temporary project, to try something quickly | `hiccup serve --project "$(mktemp -d)/t.hiccup"` | File > New Temporary Project, or Temporary Project on the welcome window | File > New Temporary Project (Ctrl+Shift+N), or Temporary Project on the welcome window | Main menu > New Temporary Project (Ctrl+Shift+N), or Temporary Project on the welcome window |
+| Run an instance the CLI drives | `hiccup serve` | Every project window | Every project window | Every project window |
+| List and stop running instances | `hiccup instance list`, `hiccup instance stop` | Each window is listed under its project's name; `instance stop` stops it and the window says so | Each window is listed under its project's name; `instance stop` stops it and the window says so | Each window is listed under its project's name; `instance stop` stops it and the window says so |
 | Follow what the instance does | `hiccup events` | CLI only: the views update live | CLI only | CLI only |
 
 ## Proxy
 
 | Feature | CLI | macOS | Windows | Linux |
 |---------|-----|-------|---------|-------|
-| Start and stop the proxy | `hiccup proxy start`, `hiccup proxy stop` | Proxy pane: Start, Stop | Proxy pane: Start, Stop | M3 |
-| Proxy state | `hiccup proxy status` | Proxy pane | Proxy pane | M3 |
+| Start and stop the proxy | `hiccup proxy start`, `hiccup proxy stop` | Proxy pane: Start, Stop | Proxy pane: Start, Stop | Proxy pane: Start, Stop |
+| Proxy state | `hiccup proxy status` | Proxy pane | Proxy pane | Proxy pane |
 | Listen addresses, upstream TLS, client certificates, host overrides | `hiccup proxy start --listen …` and its other flags | M7 | M7 | M7 |
 
 ## History

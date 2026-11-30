@@ -1,0 +1,22 @@
+[package]
+name = "hiccup-gtk"
+description = "The Linux app: GTK4 and libadwaita"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+publish.workspace = true
+
+# GTK is a Linux dependency: on macOS and Windows the crate builds a stub, so
+# that `cargo build --workspace` works there without GTK installed.
+[target.'cfg(target_os = "linux")'.dependencies]
+adw.workspace = true
+gtk.workspace = true
+hiccup-control.workspace = true
+hiccup-ffi.workspace = true
+tokio.workspace = true
+
+[lints]
+workspace = true

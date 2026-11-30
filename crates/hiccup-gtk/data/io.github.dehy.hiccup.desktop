@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Hiccup
+GenericName=Intercepting Proxy
+Comment=Intercept, inspect and replay HTTP traffic for web security testing
+Exec=hiccup-gtk %F
+Icon=io.github.dehy.hiccup
+Terminal=false
+Categories=Network;WebDevelopment;
+Keywords=proxy;http;https;security;pentest;repeater;
+StartupNotify=true
