@@ -169,9 +169,10 @@ jobs:
         include:
           - image: debian:13
             install: apt-get update && apt-get install -y libgtk-4-1 libadwaita-1-0 xvfb xauth dbus
-          # The current release: the app must keep up with it.
+          # The current release: the app must keep up with it. The image is
+          # minimal: GTK needs the GL libraries a desktop install has.
           - image: fedora:latest
-            install: dnf install -y gtk4 libadwaita xorg-x11-server-Xvfb xauth dbus-daemon
+            install: dnf install -y gtk4 libadwaita xorg-x11-server-Xvfb xauth dbus-daemon libglvnd-gles mesa-dri-drivers
     runs-on: ubuntu-latest
     container: ${{ matrix.image }}
     steps:
