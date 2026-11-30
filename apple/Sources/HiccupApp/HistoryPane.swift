@@ -50,7 +50,7 @@ struct HistoryPane: View {
                 TableColumn("Method", value: \.method).width(min: 50, ideal: 70, max: 110)
                 TableColumn("Host") { s in Text(HistoryModel.host(s)) }
                     .width(min: 80, ideal: 180)
-                TableColumn("Target", value: \.target).width(min: 120, ideal: 320)
+                TableColumn("Target") { s in Text(HistoryModel.path(s.target)) }.width(min: 120, ideal: 320)
                 TableColumn("Status") { s in
                     Text(s.status.map(String.init) ?? (s.error == nil ? "" : "failed"))
                         .monospacedDigit()
@@ -103,9 +103,10 @@ private struct ExchangeView: View {
         if let item {
             HSplitView {
                 MessageView(
-                    title: item.summary.requestEdited ? "Request, as received (edited before it was sent)" : "Request",
+                    // As sent to the server: origin-form, with any edits.
+                    title: item.summary.requestEdited ? "Request, as sent (edited in the intercept queue)" : "Request",
                     kind: .request,
-                    raw: .constant(item.received))
+                    raw: .constant(item.forwarded))
                 MessageView(
                     title: item.summary.responseEdited ? "Response, as received (edited before it was delivered)" : "Response",
                     kind: .response,
