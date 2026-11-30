@@ -542,12 +542,13 @@ fn column(
 /// A cell's text, from its row.
 type CellText = fn(&HistorySummary) -> String;
 
-/// Shows an exchange's messages. Titles say when the intercept queue edited
-/// one: the view shows it as received.
+/// Shows an exchange's messages: the request as sent to the server, the
+/// response as the server sent it. Titles say when the intercept queue
+/// edited one.
 fn show_exchange(request: &MessageView, response: &MessageView, item: HistoryItem) {
     let s = &item.summary;
     request.set_title(if s.request_edited {
-        "Request, as received (edited before it was sent)"
+        "Request, as sent (edited in the intercept queue)"
     } else {
         "Request"
     });
@@ -556,7 +557,8 @@ fn show_exchange(request: &MessageView, response: &MessageView, item: HistoryIte
     } else {
         "Response"
     });
-    request.show(Some(item.received), MessageKind::Request, false);
+    // As sent to the server: origin-form, with any edits.
+    request.show(Some(item.forwarded), MessageKind::Request, false);
     response.show(item.response, MessageKind::Response, false);
 }
 
@@ -565,7 +567,7 @@ const COLUMNS: &[(&str, bool, CellText)] = &[
     ("#", false, |s| s.id.to_string()),
     ("Method", false, |s| s.method.clone()),
     ("Host", false, |s| host(&s.upstream).to_owned()),
-    ("Target", true, |s| s.target.clone()),
+    ("Target", true, |s| path(&s.target).to_owned()),
     ("Status", false, |s| {
         s.status.map_or_else(
             || {
@@ -587,6 +589,16 @@ const COLUMNS: &[(&str, bool, CellText)] = &[
     ("Time", false, |s| format!("{} ms", s.duration_ms)),
 ];
 
+/// A request target without its scheme and host, as the server got it (the
+/// Host column has the host): `http://host/a?b` (absolute-form, plain HTTP
+/// through a proxy) is `/a?b`.
+fn path(target: &str) -> &str {
+    let Some((_, rest)) = target.split_once("://") else {
+        return target;
+    };
+    rest.find('/').map_or("/", |slash| &rest[slash..])
+}
+
 /// The upstream host, without its port.
 fn host(upstream: &str) -> &str {
     upstream.rsplit_once(':').map_or(upstream, |(host, _)| host)
@@ -595,6 +607,14 @@ fn host(upstream: &str) -> &str {
 #[cfg(test)]
 mod tests {
     use super::host;
+
+    #[test]
+    fn a_target_shows_as_the_server_got_it() {
+        assert_eq!(super::path("http://h:8080/a?b=1"), "/a?b=1");
+        assert_eq!(super::path("https://h"), "/");
+        assert_eq!(super::path("/a"), "/a");
+        assert_eq!(super::path("*"), "*");
+    }
 
     #[test]
     fn the_host_drops_the_port() {

@@ -161,6 +161,16 @@ final class HistoryModel: ObservableObject {
         }
     }
 
+    /// A request target without its scheme and host: an absolute-form
+    /// target (`http://host/a?b`, plain HTTP through a proxy) as the server
+    /// got it (`/a?b`). The Host column has the host.
+    static func path(_ target: String) -> String {
+        guard let scheme = target.range(of: "://") else { return target }
+        let rest = target[scheme.upperBound...]
+        guard let slash = rest.firstIndex(of: "/") else { return "/" }
+        return String(rest[slash...])
+    }
+
     /// The upstream host, without its port.
     static func host(_ s: HistorySummary) -> String {
         guard let colon = s.upstream.lastIndex(of: ":") else { return s.upstream }

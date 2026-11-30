@@ -14,7 +14,9 @@ public sealed class HistoryRow(HistorySummary s)
     public string Id => Summary.Id.ToString();
     public string Method => Summary.Method;
     public string Host => HistoryModel.HostOf(Summary);
-    public string Target => Summary.Target;
+    /// Without scheme and host, as the server got it (the Host column has
+    /// the host): `http://host/a?b` is `/a?b`.
+    public string Target => HistoryModel.PathOf(Summary.Target);
     public string Status => Summary.Status?.ToString() ?? (Summary.Error is null ? "" : "failed");
     public string Mime => Summary.Mime ?? "";
     public string Size => Summary.ResponseSize is { } n ? $"{n:N0} B" : "";
@@ -171,6 +173,16 @@ public sealed class HistoryModel(Hiccup hiccup)
         var count = await hiccup.HistoryExport(Params(before: null), path);
         return $"Exported {count} exchanges to {Path.GetFileName(path)}.";
     });
+
+    /// A request target without its scheme and host: `http://host/a?b`
+    /// (absolute-form, plain HTTP through a proxy) is `/a?b`.
+    public static string PathOf(string target)
+    {
+        var scheme = target.IndexOf("://", StringComparison.Ordinal);
+        if (scheme < 0) return target;
+        var slash = target.IndexOf('/', scheme + 3);
+        return slash < 0 ? "/" : target[slash..];
+    }
 
     /// The upstream host, without its port.
     public static string HostOf(HistorySummary s)

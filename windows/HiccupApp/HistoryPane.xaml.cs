@@ -101,9 +101,10 @@ public sealed partial class HistoryPane : UserControl
         RequestView.Visibility = ResponseView.Visibility = shown;
         NoSelection.Visibility = item is null ? Visibility.Visible : Visibility.Collapsed;
         if (item is null) return;
-        RequestView.Title = item.Summary.RequestEdited ? "Request, as received (edited before it was sent)" : "Request";
+        // As sent to the server: origin-form, with any edits.
+        RequestView.Title = item.Summary.RequestEdited ? "Request, as sent (edited in the intercept queue)" : "Request";
         ResponseView.Title = item.Summary.ResponseEdited ? "Response, as received (edited before it was delivered)" : "Response";
-        RequestView.Show(item.Received, MessageKind.Request);
+        RequestView.Show(item.Forwarded, MessageKind.Request);
         ResponseView.Show(item.Response, MessageKind.Response);
     }
 
