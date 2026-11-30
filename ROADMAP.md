@@ -21,7 +21,7 @@ Hiccup is a free, open source, cross-platform toolkit for web application securi
 | M0 | [Foundations](docs/roadmap/issues/m0-foundations/) | Workspace, CI, community health files | CI green on Linux, macOS, Windows | — | ✅ Done |
 | M1 | [Proxy core](docs/roadmap/issues/m1-proxy-core/) | Headless HTTP/1.1 + HTTPS MITM proxy with history, intercept and CLI control API | curl and a browser work through the proxy, driven entirely by the CLI, on all 3 OSes | — | ✅ Done |
 | M2 | [Repeater core](docs/roadmap/issues/m2-repeater-core/) | Headless raw request sender with persisted tabs | Replaying a captured request is byte-identical, which tests verify | — | ✅ Done |
-| M3 | [App foundations](docs/roadmap/issues/m3-app-foundations/) | Core API for Swift and C#; SwiftUI, WinUI 3 and GTK4 app shells; the parity contract | The three apps launch, open a project and follow the CLI; CI builds all three | — | Planned |
+| M3 | [App foundations](docs/roadmap/issues/m3-app-foundations/) | Core API for Swift and C#; SwiftUI, WinUI 3 and GTK4 app shells; the parity contract | The three apps launch, open a project and follow the CLI; CI builds all three | — | ✅ Done |
 | M4 | [Proxy history in the apps](docs/roadmap/issues/m4-proxy-history-in-the-apps/) | History list, filters and message viewer/editor in the three apps | The history rows of `docs/parity.md` pass on all 3 OSes | — | Planned |
 | M5 | [Intercept in the apps](docs/roadmap/issues/m5-intercept-in-the-apps/) | The intercept pane in the three apps | The intercept rows pass on all 3 OSes | — | Planned |
 | M6 | [Repeater in the apps](docs/roadmap/issues/m6-repeater-in-the-apps/) | Repeater tabs in the three apps | The repeater rows pass on all 3 OSes | — | Planned |

@@ -17,6 +17,7 @@ publish = false
 # Internal crates
 hiccup-control = { path = "crates/hiccup-control" }
 hiccup-core = { path = "crates/hiccup-core" }
+hiccup-ffi = { path = "crates/hiccup-ffi" }
 hiccup-http = { path = "crates/hiccup-http" }
 hiccup-proxy = { path = "crates/hiccup-proxy" }
 hiccup-store = { path = "crates/hiccup-store" }
@@ -28,6 +29,10 @@ clap_complete = "4"
 clap_mangen = "0.3"
 data-encoding = "2"
 dirs = "7"
+# The Linux app (ADR 0001): the gtk-rs project's bindings. The features are
+# the oldest GTK and libadwaita it needs: Ubuntu 24.04 has 4.14 and 1.5.
+gtk = { package = "gtk4", version = "0.11", features = ["v4_10"] }
+adw = { package = "libadwaita", version = "0.9", features = ["v1_4"] }
 # Windows only (named pipes with a DACL). Single maintainer: pinned exactly,
 # updated deliberately. Unix uses tokio's UnixListener.
 interprocess = { version = "=2.4.9", features = ["tokio"] }
