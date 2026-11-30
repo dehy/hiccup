@@ -13,9 +13,10 @@ public sealed partial class ProjectWindow : Window
     {
         InitializeComponent();
         Title = Path.GetFileNameWithoutExtension(path);
-        AppWindow.Resize(new Windows.Graphics.SizeInt32(900, 560));
+        App.Resize(this, 1100, 640);
         model = new ProjectModel(path, DispatcherQueue);
         model.Changed += Render;
+        HistoryPane.Owner = this;
         Nav.SelectedItem = Nav.MenuItems[0];
         // Once the window exists, whether or not it is in the foreground.
         DispatcherQueue.TryEnqueue(async () => await model.Open());
@@ -47,6 +48,7 @@ public sealed partial class ProjectWindow : Window
             ? $"Unavailable: {why}"
             : $"hiccup --instance {model.Name} proxy start";
         Error.Text = model.Error ?? "";
+        if (model.History is { } history) _ = HistoryPane.Show(history);
     }
 
     private async void ToggleProxy(object sender, RoutedEventArgs e) => await model.ToggleProxy();
@@ -58,7 +60,8 @@ public sealed partial class ProjectWindow : Window
     {
         var pane = (string)((NavigationViewItem)args.SelectedItem).Tag;
         ProxyPane.Visibility = pane == "proxy" ? Visibility.Visible : Visibility.Collapsed;
-        Planned.Visibility = pane == "proxy" ? Visibility.Collapsed : Visibility.Visible;
+        HistoryPane.Visibility = pane == "history" ? Visibility.Visible : Visibility.Collapsed;
+        Planned.Visibility = pane is "repeater" or "settings" ? Visibility.Visible : Visibility.Collapsed;
         Planned.Text = pane == "repeater"
             ? "Repeater tabs come to the app in M6. `hiccup repeater` works today."
             : "Settings come to the app in M7. `hiccup config` works today.";

@@ -4,7 +4,8 @@
 <Window
     x:Class="HiccupApp.ProjectWindow"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:local="using:HiccupApp">
     <Grid RowDefinitions="Auto,*">
         <MenuBar>
             <MenuBarItem Title="File">
@@ -25,17 +26,19 @@
                 </MenuFlyoutItem>
             </MenuBarItem>
         </MenuBar>
-        <NavigationView x:Name="Nav" Grid.Row="1" PaneDisplayMode="Left" IsBackButtonVisible="Collapsed"
+        <NavigationView x:Name="Nav" Grid.Row="1" PaneDisplayMode="Left" OpenPaneLength="200" IsBackButtonVisible="Collapsed"
                         IsSettingsVisible="False" SelectionChanged="Navigate">
             <NavigationView.MenuItems>
                 <NavigationViewItem Content="Proxy" Tag="proxy" Icon="Switch" />
+                <NavigationViewItem Content="History" Tag="history" Icon="List" />
                 <NavigationViewItem Content="Repeater" Tag="repeater" Icon="Refresh" />
             </NavigationView.MenuItems>
             <NavigationView.FooterMenuItems>
                 <NavigationViewItem Content="Settings" Tag="settings" Icon="Setting" />
             </NavigationView.FooterMenuItems>
-            <Grid Padding="24">
-                <StackPanel x:Name="ProxyPane" Spacing="12">
+            <Grid>
+                <local:HistoryPane x:Name="HistoryPane" Visibility="Collapsed" />
+                <StackPanel x:Name="ProxyPane" Spacing="12" Margin="24">
                     <TextBlock x:Name="Stopped" TextWrapping="Wrap" Visibility="Collapsed"
                                Text="The instance was stopped from the CLI. Close this window and open the project again." />
                     <StackPanel x:Name="Controls" Spacing="12">
@@ -46,7 +49,7 @@
                     </StackPanel>
                     <TextBlock x:Name="Error" TextWrapping="Wrap" Foreground="{ThemeResource SystemFillColorCriticalBrush}" />
                 </StackPanel>
-                <TextBlock x:Name="Planned" TextWrapping="Wrap" Visibility="Collapsed"
+                <TextBlock x:Name="Planned" TextWrapping="Wrap" Visibility="Collapsed" Margin="24"
                            Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
             </Grid>
         </NavigationView>

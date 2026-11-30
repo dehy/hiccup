@@ -19,6 +19,8 @@ public sealed class ProjectModel(string path, DispatcherQueue ui)
     /// The CLI stopped the instance (`hiccup instance stop`).
     public bool Stopped { get; private set; }
     public event Action? Changed;
+    /// The recorded exchanges, once the project is open.
+    public HistoryModel? History { get; private set; }
 
     private Hiccup? hiccup;
     private Subscription? subscription;
@@ -40,6 +42,7 @@ public sealed class ProjectModel(string path, DispatcherQueue ui)
         {
             var dataDir = HiccupFfiMethods.DefaultDataDir() ?? Path.GetTempPath();
             hiccup = new Hiccup(Name, dataDir, path);
+            History = new HistoryModel(hiccup);
             subscription = hiccup.Subscribe(new Listener(e => ui.TryEnqueue(() => Handle(e))));
             Proxy = await hiccup.ProxyStatus();
             // The window works without the CLI: a registry failure is a warning.
@@ -100,10 +103,15 @@ public sealed class ProjectModel(string path, DispatcherQueue ui)
 
     private void Handle(Event e)
     {
-        if (e is Event.ProxyState state)
+        switch (e)
         {
-            Proxy = state.Event;
-            Changed?.Invoke();
+            case Event.ProxyState state:
+                Proxy = state.Event;
+                Changed?.Invoke();
+                break;
+            case Event.HistoryRecorded or Event.Lagged:
+                _ = History?.Refresh();
+                break;
         }
     }
 

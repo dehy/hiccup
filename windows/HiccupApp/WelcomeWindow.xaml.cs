@@ -10,7 +10,7 @@ public sealed partial class WelcomeWindow : Window
     public WelcomeWindow()
     {
         InitializeComponent();
-        AppWindow.Resize(new Windows.Graphics.SizeInt32(640, 360));
+        App.Resize(this, 640, 360);
     }
 
     private async void Choose(object sender, RoutedEventArgs e) =>
