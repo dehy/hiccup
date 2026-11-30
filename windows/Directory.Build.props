@@ -1,0 +1,8 @@
+<!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
+<Project>
+  <PropertyGroup>
+    <!-- A restore cache of its own: scripts/build-csharp.sh replaces its
+         Hiccup package, whose version stays 0.0.0-dev. -->
+    <RestorePackagesPath>$(MSBuildThisFileDirectory)build/nuget</RestorePackagesPath>
+  </PropertyGroup>
+</Project>

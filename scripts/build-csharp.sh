@@ -30,7 +30,9 @@ if [[ "$("$TOOLS/bin/uniffi-bindgen-cs" --version 2>/dev/null)" != *"0.12.0+v0.3
     --rev "$BINDGEN_REV" --root "$TOOLS"
 fi
 
-rm -rf "$OUT"
+# Keep the restore cache (windows/Directory.Build.props), but not its Hiccup:
+# the version stays 0.0.0-dev.
+rm -rf "$OUT/native" "$OUT/cs" "$OUT/packages" "$OUT/nuget/hiccup"
 libs=()
 for target in "${TARGETS[@]}"; do
   case "$target" in

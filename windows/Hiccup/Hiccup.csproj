@@ -12,6 +12,8 @@
     <!-- Generated code has no XML docs. -->
     <NoWarn>$(NoWarn);CS1591</NoWarn>
     <PackageId>Hiccup</PackageId>
+    <!-- Not Hiccup.dll: the app is Hiccup.exe, with its own Hiccup.dll beside it. -->
+    <AssemblyName>Hiccup.Core</AssemblyName>
     <!-- shortcut: one development version, the build script clears its cache; set it from the release in M8. -->
     <Version>0.0.0-dev</Version>
     <Authors>Hiccup contributors</Authors>
