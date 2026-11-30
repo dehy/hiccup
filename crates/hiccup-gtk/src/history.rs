@@ -10,8 +10,12 @@ use std::sync::Arc;
 
 use adw::prelude::*;
 use gtk::{gio, glib};
-use hiccup_control::api::{HistoryListParams, HistorySummary, RepeaterNewParams, ScopeRuleParams};
+use hiccup_control::api::{
+    HistoryListParams, HistorySummary, MessageKind, RepeaterNewParams, ScopeRuleParams,
+};
 use hiccup_ffi::{Hiccup, HiccupError};
+
+use crate::message::MessageView;
 
 const PAGE_SIZE: u32 = 500;
 
@@ -171,10 +175,71 @@ impl History {
             }
         });
 
-        let content = gtk::Box::new(gtk::Orientation::Vertical, 0);
-        content.append(&bar_scroller);
-        content.append(&gtk::Separator::new(gtk::Orientation::Horizontal));
-        content.append(&scroller);
+        let list = gtk::Box::new(gtk::Orientation::Vertical, 0);
+        list.append(&bar_scroller);
+        list.append(&gtk::Separator::new(gtk::Orientation::Horizontal));
+        list.append(&scroller);
+        // The selected exchange below the list: its request and response,
+        // side by side.
+        let request = MessageView::new("Request");
+        let response = MessageView::new("Response");
+        let exchange = gtk::Paned::builder()
+            .orientation(gtk::Orientation::Horizontal)
+            .start_child(request.widget())
+            .end_child(response.widget())
+            .resize_start_child(true)
+            .resize_end_child(true)
+            .build();
+        let none = adw::StatusPage::builder()
+            .description("Select an exchange to see its request and response.")
+            .build();
+        let below = gtk::Stack::new();
+        below.add_named(&none, Some("none"));
+        below.add_named(&exchange, Some("exchange"));
+        let content = gtk::Paned::builder()
+            .orientation(gtk::Orientation::Vertical)
+            .start_child(&list)
+            .end_child(&below)
+            .resize_start_child(true)
+            .resize_end_child(true)
+            .position(300)
+            .build();
+        let shown = Rc::downgrade(&history);
+        selection.connect_selected_item_notify(move |selection| {
+            let Some(history) = shown.upgrade() else {
+                return;
+            };
+            let id = selection
+                .selected_item()
+                .and_downcast::<glib::BoxedAnyObject>()
+                .map(|row| row.borrow::<HistorySummary>().id);
+            let (below, request, response) = (below.clone(), request.clone(), response.clone());
+            glib::spawn_future_local(async move {
+                let Some(id) = id else {
+                    below.set_visible_child_name("none");
+                    return;
+                };
+                match history.hiccup.history_show(id).await {
+                    Ok(item) => {
+                        let s = &item.summary;
+                        request.set_title(if s.request_edited {
+                            "Request, as received (edited before it was sent)"
+                        } else {
+                            "Request"
+                        });
+                        response.set_title(if s.response_edited {
+                            "Response, as received (edited before it was delivered)"
+                        } else {
+                            "Response"
+                        });
+                        request.show(Some(item.received), MessageKind::Request, false);
+                        response.show(item.response, MessageKind::Response, false);
+                        below.set_visible_child_name("exchange");
+                    }
+                    Err(e) => history.notify(&e.to_string()),
+                }
+            });
+        });
         history.toasts.set_child(Some(&content));
         history.toasts.set_vexpand(true);
 
