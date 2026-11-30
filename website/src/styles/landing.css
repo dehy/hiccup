@@ -154,3 +154,14 @@ footer { border-top: 1px solid var(--line); padding: 40px 0 64px; font-size: 13p
 footer p { margin: 0 0 8px; max-width: 44rem; }
 footer a { color: var(--ink-2); }
 footer a:hover { color: var(--ink); }
+
+/* The apps: one screenshot per OS, stacked. */
+.shots { display: grid; gap: 48px; }
+.shots figure { margin: 0; }
+.shots img { display: block; width: 100%; height: auto; }
+.shots .framed img {
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.12);
+}
+.shots figcaption { color: var(--ink-2); font-size: 15px; margin-top: 12px; }

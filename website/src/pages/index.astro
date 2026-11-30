@@ -4,6 +4,21 @@ import "../styles/fonts.css";
 import "../styles/tokens.css";
 import "../styles/landing.css";
 import { CONTENT_BASE } from "../site";
+import { Image } from "astro:assets";
+import type { ImageMetadata } from "astro";
+
+// The apps, as they are on main: a screenshot per OS, in this order, for
+// those that are there (src/assets/screenshots/<os>.png).
+const files = import.meta.glob<{ default: ImageMetadata }>("../assets/screenshots/*.png", { eager: true });
+const apps = [
+  // The macOS capture has its window shadow already: no frame around it.
+  { os: "macos", framed: false, caption: "macOS, SwiftUI: an exchange byte for byte below the History", alt: "The macOS app: the History list on top, and below it the selected exchange's request and response side by side, highlighted, with escapes for the bytes text cannot hold" },
+  { os: "windows", framed: true, caption: "Windows, WinUI 3: the History of 100,000 exchanges", alt: "The Windows app: the History pane, a filter bar over a list of 100,000 recorded exchanges with method, host, target, status, MIME type, size and time" },
+  { os: "linux", framed: true, caption: "Linux, GTK4 and libadwaita: the History page", alt: "The Linux app: the History page, a filter bar over a list of recorded exchanges with method, host, target, status, MIME type, size and time" },
+].flatMap((app) => {
+  const file = files[`../assets/screenshots/${app.os}.png`];
+  return file ? [{ ...app, image: file.default }] : [];
+});
 
 const base = import.meta.env.BASE_URL.replace(/\/?$/, "/");
 const home = base;
@@ -89,7 +104,7 @@ user=carol&amp;role=admin
 <section id="today">
   <div class="wrap">
     <h2>What works today, and what doesn't yet</h2>
-    <p class="sub">The headless proxy, its history and the Repeater are usable from the command line on macOS, Windows and Linux. The desktop apps are still to come.</p>
+    <p class="sub">The headless proxy, its history and the Repeater are usable from the command line on macOS, Windows and Linux. The desktop apps show the history; intercept and Repeater come to them next.</p>
     <div class="split">
       <div>
         <h3>Working now</h3>
@@ -105,13 +120,16 @@ user=carol&amp;role=admin
           <li><span class="mark">✓</span><span>Local control API, JSON-RPC over a socket or pipe</span><span></span></li>
           <li><span class="mark">✓</span><span>Saved defaults, shell completions and man pages</span><span></span></li>
           <li><span class="mark">✓</span><span>Agent ready: a skill for Claude Code, Codex and other coding agents</span><span></span></li>
-          <li><span class="mark">✓</span><span>Native app shells, built from source: SwiftUI on macOS, WinUI 3 on Windows, GTK4 on Linux. They open projects and run the proxy, and the CLI drives them live</span><span></span></li>
+          <li><span class="mark">✓</span><span>Native apps, built from source: SwiftUI on macOS, WinUI 3 on Windows, GTK4 on Linux. They open projects, run the proxy, and the CLI drives them live</span><span></span></li>
+          <li><span class="mark">✓</span><span>History in the three apps: live, filtered, smooth with 100,000 exchanges; send to Repeater, copy as curl, export</span><span></span></li>
+          <li><span class="mark">✓</span><span>Messages byte for byte in the macOS app: raw, with escapes for what text cannot hold, headers and hex</span><span></span></li>
         </ul>
       </div>
       <div>
         <h3>Not yet</h3>
         <ul class="list next">
-          <li><span class="mark">–</span><span>History, intercept and Repeater in the apps, one feature at a time on all three</span><span class="meta">M4–M6</span></li>
+          <li><span class="mark">–</span><span>The message viewer on Windows and Linux</span><span class="meta">M4</span></li>
+          <li><span class="mark">–</span><span>Intercept and Repeater in the apps, one feature at a time on all three</span><span class="meta">M5–M6</span></li>
           <li><span class="mark">–</span><span>Settings, CA onboarding and signed packages</span><span class="meta">M7–M8, v0.1.0</span></li>
           <li><span class="mark">–</span><span>MCP server, for agents without a shell</span><span class="meta">backlog</span></li>
           <li><span class="mark">–</span><span>HTTP/2, WebSockets, scanner, fuzzer</span><span class="meta">backlog</span></li>
@@ -120,6 +138,23 @@ user=carol&amp;role=admin
     </div>
   </div>
 </section>
+
+{apps.length > 0 && (
+<section id="apps">
+  <div class="wrap">
+    <h2>The apps</h2>
+    <p class="sub">Native on each OS, on one Rust core: what one app does, the others do the same way, and the CLI drives any of them. Built from source for now; signed packages come with v0.1.0.</p>
+    <div class="shots">
+      {apps.map((app) => (
+        <figure class:list={{ framed: app.framed }}>
+          <Image src={app.image} alt={app.alt} widths={[480, 960, 1440]} sizes="(max-width: 1040px) 100vw, 1008px" format="webp" />
+          <figcaption>{app.caption}</figcaption>
+        </figure>
+      ))}
+    </div>
+  </div>
+</section>
+)}
 
 <section id="principles">
   <div class="wrap">
@@ -234,7 +269,7 @@ user=carol&amp;role=admin
             <th scope="row">Hiccup</th>
             <td>Yes, AGPL-3.0</td>
             <td>Rust, one native binary</td>
-            <td>CLI today; SwiftUI, WinUI 3 and GTK4 apps, their features <span class="planned">planned</span></td>
+            <td>CLI, and SwiftUI, WinUI 3 and GTK4 apps; intercept and Repeater in the apps <span class="planned">planned</span></td>
             <td>Intercept, edit, history and Repeater</td>
             <td>CLI and JSON-RPC for every feature, on any running instance</td>
             <td>Free</td>
