@@ -14,5 +14,5 @@ Browse and filter captured traffic in the three apps. macOS leads; the feature i
 
 ## Acceptance criteria
 
-- [ ] Smooth scrolling with 100k items on each OS
-- [ ] The history rows of `docs/parity.md` pass on macOS, Windows and Linux
+- [x] Smooth scrolling with 100k items on each OS
+- [x] The history rows of `docs/parity.md` pass on macOS, Windows and Linux
