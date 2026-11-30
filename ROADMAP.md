@@ -55,7 +55,7 @@ Tabs, request editor, response viewer, target bar, send/cancel, history navigati
 Listener, upstream TLS, intercept rule and scope settings; CA export with install guidance for each OS and browser; a CA install helper on Windows.
 
 ### M8: Packaging and v0.1.0
-A universal binary, signed and notarized `.dmg` and a Homebrew cask on macOS; signed MSIX/MSI and a winget manifest on Windows; Flatpak, AppImage, `.deb` and `.rpm` on Linux. Each app carries the CLI and can copy `hiccup` onto the PATH from its settings, and the CLI also ships on its own. The parity checklist is run on every OS. Ends with **v0.1.0**, for the three apps and the CLI at once.
+The apps and the CLI are separate downloads. The apps: a universal, signed and notarized `.dmg` and a Homebrew cask on macOS; signed MSIX/MSI and winget on Windows; Flatpak and AppImage on Linux. The CLI: a Homebrew tap on macOS, winget on Windows, and apt and dnf repositories on Linux. The parity checklist is run on every OS. Ends with **v0.1.0**, for the three apps and the CLI at once.
 
 ## Backlog (after M8, unordered)
 
