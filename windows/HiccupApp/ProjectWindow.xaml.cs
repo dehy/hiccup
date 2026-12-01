@@ -49,6 +49,7 @@ public sealed partial class ProjectWindow : Window
             : $"hiccup --instance {model.Name} proxy start";
         Error.Text = model.Error ?? "";
         if (model.History is { } history) _ = HistoryPane.Show(history);
+        if (model.Intercept is { } intercept) _ = InterceptPane.Show(intercept);
     }
 
     private async void ToggleProxy(object sender, RoutedEventArgs e) => await model.ToggleProxy();
@@ -61,6 +62,9 @@ public sealed partial class ProjectWindow : Window
         var pane = (string)((NavigationViewItem)args.SelectedItem).Tag;
         ProxyPane.Visibility = pane == "proxy" ? Visibility.Visible : Visibility.Collapsed;
         HistoryPane.Visibility = pane == "history" ? Visibility.Visible : Visibility.Collapsed;
+        InterceptPane.Visibility = pane == "intercept" ? Visibility.Visible : Visibility.Collapsed;
+        // The CLI may have changed the rules since: read them again (#106).
+        if (pane == "intercept") _ = model.Intercept?.Load();
         Planned.Visibility = pane is "repeater" or "settings" ? Visibility.Visible : Visibility.Collapsed;
         Planned.Text = pane == "repeater"
             ? "Repeater tabs come to the app in M6. `hiccup repeater` works today."

@@ -40,10 +40,10 @@ A cell gives the app's entry point once the feature works there, or the mileston
 
 | Feature | CLI | macOS | Windows | Linux |
 |---------|-----|-------|---------|-------|
-| Hold requests or responses, with rules | `hiccup intercept on`, `hiccup intercept off`, `hiccup intercept status` | Intercept pane: Requests and Responses, with hosts, methods, path, in scope, timeout | M5 | M5 |
-| See held messages | `hiccup intercept list`, `hiccup intercept show` | Intercept pane: the queue, live; select one to see it | M5 | M5 |
-| Edit, forward or drop a held message | `hiccup intercept edit`, `hiccup intercept forward`, `hiccup intercept drop` | Intercept pane: the editor, then Forward (⌘↩), Drop (⌥⌘⌫) or Forward All | M5 | M5 |
-| Keep Content-Length right while editing | `hiccup intercept edit ID --update-content-length` | Intercept pane: Update Content-Length, applied as you type | M5 | M5 |
+| Hold requests or responses, with rules | `hiccup intercept on`, `hiccup intercept off`, `hiccup intercept status` | Intercept pane: Requests and Responses, with hosts, methods, path, in scope, timeout | Intercept pane: the same rules bar | M5 |
+| See held messages | `hiccup intercept list`, `hiccup intercept show` | Intercept pane: the queue, live; select one to see it | Intercept pane: the queue, live; select one to see it | M5 |
+| Edit, forward or drop a held message | `hiccup intercept edit`, `hiccup intercept forward`, `hiccup intercept drop` | Intercept pane: the editor, then Forward (⌘↩), Drop (⌥⌘⌫) or Forward All | Intercept pane: the editor, then Forward (Ctrl+Enter), Drop (Ctrl+Alt+Backspace) or Forward All | M5 |
+| Keep Content-Length right while editing | `hiccup intercept edit ID --update-content-length` | Intercept pane: Update Content-Length, applied as you type | Intercept pane: Update Content-Length, applied as you type | M5 |
 
 ## Repeater
 

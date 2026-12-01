@@ -34,6 +34,10 @@ public sealed partial class MessageView : UserControl
     /// The bytes after each edit.
     public event Action<byte[]>? Changed;
 
+    /// Applied to the bytes after each edit, e.g. to update Content-Length;
+    /// the text shows its result.
+    public Func<byte[], byte[]>? Fix { get; set; }
+
     public string Title
     {
         get => TitleText.Text;
@@ -50,6 +54,15 @@ public sealed partial class MessageView : UserControl
         if (raw is null) return;
         var message = HiccupFfiMethods.MessageText(raw, kind);
         bodyNewline = message.BodyNewline;
+        Render(message);
+        Headers.ItemsSource = message.Headers.Select(h => new MessageHeader(h.Name, h.Value)).ToList();
+        Hex.Text = HiccupFfiMethods.HexDump(raw);
+        ShowSelected();
+    }
+
+    /// The text, highlighted.
+    private void Render(MessageText message)
+    {
         showing = true;
         Raw.IsReadOnly = false;
         Raw.Document.SetText(TextSetOptions.None, message.Text);
@@ -61,9 +74,6 @@ public sealed partial class MessageView : UserControl
         foreach (var span in message.Spans) Highlight(Raw.Document.GetRange((int)span.Start, (int)span.End), span.Kind);
         Raw.IsReadOnly = !editable;
         showing = false;
-        Headers.ItemsSource = message.Headers.Select(h => new MessageHeader(h.Name, h.Value)).ToList();
-        Hex.Text = HiccupFfiMethods.HexDump(raw);
-        ShowSelected();
     }
 
     private void ShowView(SelectorBar sender, SelectorBarSelectionChangedEventArgs args) => ShowSelected();
@@ -83,7 +93,24 @@ public sealed partial class MessageView : UserControl
         Raw.Document.GetText(TextGetOptions.None, out var text);
         // RichEdit ends every document with a paragraph mark of its own.
         if (text.EndsWith('\r')) text = text[..^1];
-        Changed?.Invoke(HiccupFfiMethods.MessageBytes(text, bodyNewline));
+        var typed = HiccupFfiMethods.MessageBytes(text, bodyNewline);
+        var bytes = Fix?.Invoke(typed) ?? typed;
+        Changed?.Invoke(bytes);
+        if (bytes.AsSpan().SequenceEqual(typed)) return;
+        // Fixed: show the fix (unless the body's line ending would read
+        // differently), the cursor kept in its place.
+        var message = HiccupFfiMethods.MessageText(bytes, kind);
+        if (message.BodyNewline != bodyNewline) return;
+        var caret = Raw.Document.Selection.StartPosition;
+        Render(message);
+        Raw.Document.GetText(TextGetOptions.None, out var now);
+        if (now.EndsWith('\r')) now = now[..^1];
+        var first = 0;
+        while (first < Math.Min(text.Length, now.Length) && text[first] == now[first]) first++;
+        if (caret > first) caret = Math.Max(first, caret + now.Length - text.Length);
+        Raw.Document.Selection.SetRange(caret, caret);
+        Headers.ItemsSource = message.Headers.Select(h => new MessageHeader(h.Name, h.Value)).ToList();
+        Hex.Text = HiccupFfiMethods.HexDump(bytes);
     }
 
     private static void Highlight(ITextRange range, SpanKind kind)

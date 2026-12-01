@@ -13,7 +13,7 @@ public sealed class HistoryRow(HistorySummary s)
     public HistorySummary Summary { get; } = s;
     public string Id => Summary.Id.ToString();
     public string Method => Summary.Method;
-    public string Host => HistoryModel.HostOf(Summary);
+    public string Host => HistoryModel.HostOf(Summary.Upstream);
     /// Without scheme and host, as the server got it (the Host column has
     /// the host): `http://host/a?b` is `/a?b`.
     public string Target => HistoryModel.PathOf(Summary.Target);
@@ -188,10 +188,10 @@ public sealed class HistoryModel(Hiccup hiccup)
     }
 
     /// The upstream host, without its port.
-    public static string HostOf(HistorySummary s)
+    public static string HostOf(string upstream)
     {
-        var colon = s.Upstream.LastIndexOf(':');
-        return colon < 0 ? s.Upstream : s.Upstream[..colon];
+        var colon = upstream.LastIndexOf(':');
+        return colon < 0 ? upstream : upstream[..colon];
     }
 
     private HistoryListParams Params(ulong? before, ulong? after = null)
