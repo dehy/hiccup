@@ -92,6 +92,9 @@ public sealed class HistoryModel(Hiccup hiccup)
                 refreshAgain = false;
                 if (Items.FirstOrDefault() is not { } first)
                 {
+                    // Empty so far: the first load found nothing, so it is
+                    // no longer complete.
+                    complete = false;
                     await LoadOlder();
                     continue;
                 }
