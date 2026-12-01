@@ -39,6 +39,8 @@ final class InterceptModel: ObservableObject {
     @Published private(set) var notice: String?
 
     private let hiccup: Hiccup
+    /// The item last asked for: a late answer for another one is ignored.
+    private var wanted: UInt64?
 
     init(hiccup: Hiccup) {
         self.hiccup = hiccup
@@ -75,6 +77,16 @@ final class InterceptModel: ObservableObject {
             s.split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
         }
         let path = rules.path.trimmingCharacters(in: .whitespaces)
+        let timeout = rules.timeout.trimmingCharacters(in: .whitespaces)
+        var timeoutMs: UInt64?
+        if !timeout.isEmpty {
+            // Fractional seconds, as the CLI takes them; capped well below UInt64's range.
+            guard let secs = Double(timeout), secs.isFinite, secs > 0, secs <= 1e9 else {
+                notice = "Timeout: a positive number of seconds, or empty for none"
+                return
+            }
+            timeoutMs = max(1, UInt64((secs * 1000).rounded()))
+        }
         let on = InterceptRulesParams(
             hosts: list(rules.hosts),
             methods: list(rules.methods).map { $0.uppercased() },
@@ -83,7 +95,7 @@ final class InterceptModel: ObservableObject {
         let settings = InterceptSettingsParams(
             requests: rules.requests ? on : nil,
             responses: rules.responses ? on : nil,
-            timeoutMs: UInt64(rules.timeout.trimmingCharacters(in: .whitespaces)).map { $0 * 1000 },
+            timeoutMs: timeoutMs,
             onTimeout: rules.dropOnTimeout ? "drop" : "forward")
         do {
             show(try await hiccup.interceptSet(params: settings).settings)
@@ -95,17 +107,19 @@ final class InterceptModel: ObservableObject {
     }
 
     func select(_ id: UInt64?) async {
-        guard let id else {
-            selected = nil
-            edited = nil
-            return
-        }
-        guard selected?.summary.id != id else { return }
+        guard id == nil || selected?.summary.id != id else { return }
+        // Nothing actionable until the new item is shown.
+        wanted = id
+        selected = nil
+        edited = nil
+        guard let id else { return }
         do {
             let item = try await hiccup.interceptShow(id: id)
+            guard wanted == id else { return }
             selected = item
             edited = item.raw
         } catch {
+            guard wanted == id else { return }
             notice = describe(error)
         }
     }
@@ -143,7 +157,7 @@ final class InterceptModel: ObservableObject {
             methods: on?.methods.joined(separator: ", ") ?? "",
             path: on?.path ?? "",
             inScope: on?.inScope ?? false,
-            timeout: settings.timeoutMs.map { String($0 / 1000) } ?? "",
+            timeout: settings.timeoutMs.map { $0 % 1000 == 0 ? String($0 / 1000) : String(Double($0) / 1000) } ?? "",
             dropOnTimeout: settings.onTimeout == "drop")
     }
 

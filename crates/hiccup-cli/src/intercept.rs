@@ -370,7 +370,8 @@ fn edit(args: &EditArgs, globals: &Globals) -> ExitCode {
             return ExitCode::FAILURE;
         };
         match edit_in_editor(&original, &editor()) {
-            Ok(bytes) if bytes == original => {
+            // Unless Content-Length is to be fixed: then it may still change.
+            Ok(bytes) if bytes == original && !args.update_content_length => {
                 eprintln!("Unchanged: forwarding the original message.");
                 let params = ForwardParams {
                     id: args.id,

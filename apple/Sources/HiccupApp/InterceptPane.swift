@@ -25,7 +25,11 @@ struct InterceptPane: View {
             if let id = selection, !ids.contains(id) { selection = ids.first }
             if selection == nil { selection = ids.first }
         }
-        .task { await intercept.load() }
+        .task {
+            await intercept.load()
+            // Held before the pane opened: the IDs did not change, so select here.
+            if selection == nil { selection = intercept.items.first?.id }
+        }
     }
 
     private var queue: some View {
@@ -66,9 +70,7 @@ struct InterceptPane: View {
                     fix: fixContentLength)
                 Divider()
                 HStack {
-                    if let notice = intercept.notice {
-                        Label(notice, systemImage: "exclamationmark.triangle").foregroundStyle(.secondary)
-                    }
+                    notice
                     Spacer()
                     Toggle("Update Content-Length", isOn: $intercept.fixContentLength)
                         .toggleStyle(.checkbox)
@@ -85,11 +87,20 @@ struct InterceptPane: View {
                 .padding(8)
             }
         } else {
-            Text(intercept.rules.requests || intercept.rules.responses
-                 ? "Nothing held. Matching messages wait here until you forward or drop them."
-                 : "Turn on Requests or Responses to hold matching messages here.")
-                .foregroundStyle(.secondary)
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
+            VStack(spacing: 8) {
+                Text(intercept.rules.requests || intercept.rules.responses
+                     ? "Nothing held. Matching messages wait here until you forward or drop them."
+                     : "Turn on Requests or Responses to hold matching messages here.")
+                    .foregroundStyle(.secondary)
+                notice
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+        }
+    }
+
+    @ViewBuilder private var notice: some View {
+        if let notice = intercept.notice {
+            Label(notice, systemImage: "exclamationmark.triangle").foregroundStyle(.secondary)
         }
     }
 }
@@ -101,8 +112,8 @@ private struct RulesBar: View {
 
     var body: some View {
         HStack {
-            Toggle("Requests", isOn: $intercept.rules.requests).fixedSize()
-            Toggle("Responses", isOn: $intercept.rules.responses).fixedSize()
+            Toggle("Requests", isOn: applying(\.requests)).fixedSize()
+            Toggle("Responses", isOn: applying(\.responses)).fixedSize()
             Divider().frame(height: 18)
             TextField("Hosts", text: $intercept.rules.hosts)
                 .frame(minWidth: 60, idealWidth: 160, maxWidth: 220)
@@ -113,11 +124,11 @@ private struct RulesBar: View {
             TextField("Path", text: $intercept.rules.path)
                 .frame(minWidth: 50, maxWidth: .infinity)
                 .help("A regular expression matched against the path and query")
-            Toggle("In scope", isOn: $intercept.rules.inScope).fixedSize()
+            Toggle("In scope", isOn: applying(\.inScope)).fixedSize()
             TextField("Timeout", text: $intercept.rules.timeout)
                 .frame(minWidth: 40, idealWidth: 60, maxWidth: 70)
                 .help("Seconds a message may wait; empty: forever")
-            Picker("then", selection: $intercept.rules.dropOnTimeout) {
+            Picker("then", selection: applying(\.dropOnTimeout)) {
                 Text("forward").tag(false)
                 Text("drop").tag(true)
             }
@@ -130,9 +141,16 @@ private struct RulesBar: View {
         .textFieldStyle(.roundedBorder)
         .toggleStyle(.checkbox)
         .onSubmit { Task { await intercept.apply() } }
-        .onChange(of: intercept.rules.requests) { _ in Task { await intercept.apply() } }
-        .onChange(of: intercept.rules.responses) { _ in Task { await intercept.apply() } }
-        .onChange(of: intercept.rules.inScope) { _ in Task { await intercept.apply() } }
-        .onChange(of: intercept.rules.dropOnTimeout) { _ in Task { await intercept.apply() } }
+    }
+
+    /// A control that applies the rules when the user changes it; not when
+    /// the core's settings are shown (that would write them back).
+    private func applying<T>(_ key: WritableKeyPath<InterceptModel.Rules, T>) -> Binding<T> {
+        Binding(
+            get: { intercept.rules[keyPath: key] },
+            set: { value in
+                intercept.rules[keyPath: key] = value
+                Task { await intercept.apply() }
+            })
     }
 }
