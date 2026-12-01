@@ -1044,6 +1044,11 @@ mod tests {
         expected.splice(at..at, b"new\n".iter().copied());
         assert_eq!(back(typed), expected);
         assert!(hex_dump(raw).starts_with("00000000  50 4f 53 54"));
+        let fixed = update_content_length(
+            b"PUT / HTTP/1.1\r\nContent-Length: 1\r\n\r\nabc".to_vec(),
+            MessageKind::Request,
+        );
+        assert_eq!(fixed, b"PUT / HTTP/1.1\r\nContent-Length: 3\r\n\r\nabc");
     }
 
     /// Every function, as Swift and C# call them; errors come back typed.
