@@ -319,6 +319,9 @@ impl History {
                     self.notify(&e.to_string());
                 }
             } else {
+                // Empty so far: the first load found nothing, so it is no
+                // longer complete.
+                self.complete.set(false);
                 self.clone().load_older().await;
             }
             if !self.refresh_again.get() {

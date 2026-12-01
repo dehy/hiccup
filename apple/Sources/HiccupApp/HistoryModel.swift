@@ -73,6 +73,9 @@ final class HistoryModel: ObservableObject {
         repeat {
             refreshAgain = false
             guard let newest = items.first?.id else {
+                // Empty so far: the first load found nothing, so it is no
+                // longer complete.
+                complete = false
                 await loadOlder()
                 continue
             }
