@@ -10,6 +10,7 @@
 //! desktop apps all drive Hiccup through it.
 
 pub mod curl;
+pub mod edit;
 mod instance;
 mod message;
 mod params;

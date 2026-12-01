@@ -35,6 +35,7 @@ mod upstream;
 pub use ca::{CaError, CaInfo, CertificateAuthority};
 pub use config::ProxyConfig;
 pub use exchange::{Exchange, ExchangeObserver, Modification};
+pub use helpers::update_content_length;
 pub use intercept::{
     Direction, InterceptError, InterceptQueue, InterceptRules, InterceptSettings, Outcome, Pending,
     QueueEvent, QueueListener, TimeoutAction, Verdict,

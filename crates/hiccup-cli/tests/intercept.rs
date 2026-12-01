@@ -120,15 +120,25 @@ fn a_scripted_intercept_session() {
         "{text}"
     );
 
-    let edited =
-        b"GET /edited  HTTP/1.1\r\nhost: changed\r\nX-Edit: yes\r\nConnection: close\r\n\r\n";
+    // Content-Length made right on request; every other byte as typed.
+    let edited = b"GET /edited  HTTP/1.1\r\nhost: changed\r\nX-Edit: yes\r\nContent-Length: 1\r\nConnection: close\r\n\r\nabc";
     let file = env.path("edited.http");
     std::fs::write(&file, edited).unwrap();
-    let out = env.run(&["intercept", "edit", &id, "--file", file.to_str().unwrap()]);
+    let out = env.run(&[
+        "intercept",
+        "edit",
+        &id,
+        "--update-content-length",
+        "--file",
+        file.to_str().unwrap(),
+    ]);
     assert!(out.status.success(), "{out:?}");
+    let sent = String::from_utf8(edited.to_vec())
+        .unwrap()
+        .replace("Length: 1", "Length: 3");
     assert_eq!(
         received.recv_timeout(Duration::from_secs(5)).unwrap(),
-        edited
+        sent.as_bytes()
     );
     assert!(client.join().unwrap().ends_with(b"origin"));
 
