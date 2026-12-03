@@ -35,7 +35,7 @@ gtk = { package = "gtk4", version = "0.11", features = ["v4_10"] }
 adw = { package = "libadwaita", version = "0.9", features = ["v1_4"] }
 # Windows only (named pipes with a DACL). Single maintainer: pinned exactly,
 # updated deliberately. Unix uses tokio's UnixListener.
-interprocess = { version = "=2.4.9", features = ["tokio"] }
+interprocess = { version = "=2.4.10", features = ["tokio"] }
 proptest = "1"
 regex = "1"
 # SQLite is compiled in (bundled): the same version on every OS.
