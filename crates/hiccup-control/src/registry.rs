@@ -275,7 +275,7 @@ impl Registry {
 
     #[cfg(windows)]
     fn new_endpoint(&self, name: &str) -> io::Result<String> {
-        use ring::rand::{SecureRandom, SystemRandom};
+        use aws_lc_rs::rand::{SecureRandom, SystemRandom};
         // A random name: another user cannot create the pipe first.
         let mut nonce = [0u8; 12];
         SystemRandom::new()

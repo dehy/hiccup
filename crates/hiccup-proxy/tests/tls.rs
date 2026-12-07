@@ -24,7 +24,17 @@ use tokio_util::sync::CancellationToken;
 // Harness
 
 fn provider() -> Arc<rustls::crypto::CryptoProvider> {
-    Arc::new(rustls::crypto::ring::default_provider())
+    Arc::new(rustls::crypto::aws_lc_rs::default_provider())
+}
+
+/// The provider offers the hybrid post-quantum key exchange first, so a TLS
+/// 1.3 server that supports it gets it (the reason Hiccup uses aws-lc-rs).
+#[test]
+fn post_quantum_key_exchange_comes_first() {
+    assert_eq!(
+        provider().kx_groups[0].name(),
+        rustls::NamedGroup::X25519MLKEM768
+    );
 }
 
 /// A TLS origin server with a self-signed certificate. Every response body is

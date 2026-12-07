@@ -58,7 +58,7 @@ async fn tls_server(reply: &'static [u8]) -> (SocketAddr, Captured) {
         rcgen::generate_simple_self_signed(vec!["origin.test".into()]).unwrap();
     let key = PrivateKeyDer::Pkcs8(PrivatePkcs8KeyDer::from(signing_key.serialize_der()));
     let config = rustls::ServerConfig::builder_with_provider(Arc::new(
-        rustls::crypto::ring::default_provider(),
+        rustls::crypto::aws_lc_rs::default_provider(),
     ))
     .with_safe_default_protocol_versions()
     .unwrap()

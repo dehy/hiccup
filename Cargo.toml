@@ -23,6 +23,9 @@ hiccup-proxy = { path = "crates/hiccup-proxy" }
 hiccup-store = { path = "crates/hiccup-store" }
 
 # External crates
+# The crypto provider for rustls, rcgen and our own random numbers and
+# digests: it has the hybrid post-quantum key exchange (X25519MLKEM768).
+aws-lc-rs = "1"
 bytes = "1"
 clap = { version = "4", features = ["derive", "env"] }
 clap_complete = "4"
@@ -35,22 +38,21 @@ gtk = { package = "gtk4", version = "0.11", features = ["v4_10"] }
 adw = { package = "libadwaita", version = "0.9", features = ["v1_4"] }
 # Windows only (named pipes with a DACL). Single maintainer: pinned exactly,
 # updated deliberately. Unix uses tokio's UnixListener.
-interprocess = { version = "=2.4.9", features = ["tokio"] }
+interprocess = { version = "=2.4.11", features = ["tokio"] }
 proptest = "1"
 regex = "1"
 # SQLite is compiled in (bundled): the same version on every OS.
 rusqlite = { version = "0.43", features = ["bundled", "fallible_uint", "functions"] }
-rcgen = { version = "0.14", default-features = false, features = ["crypto", "pem", "ring", "x509-parser"] }
-ring = "0.17"
+rcgen = { version = "0.14", default-features = false, features = ["aws_lc_rs", "crypto", "pem", "x509-parser"] }
 rustls-platform-verifier = "0.7"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
-rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
+rustls = { version = "0.23", default-features = false, features = ["aws_lc_rs", "prefer-post-quantum", "std", "tls12"] }
 tempfile = "3"
 thiserror = "2"
 time = "0.3"
 tokio = { version = "1", features = ["fs", "io-util", "macros", "net", "process", "rt-multi-thread", "signal", "sync", "time"] }
-tokio-rustls = { version = "0.26", default-features = false, features = ["ring", "tls12"] }
+tokio-rustls = { version = "0.26", default-features = false, features = ["aws_lc_rs", "tls12"] }
 tokio-util = "0.7"
 tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["env-filter", "fmt"] }

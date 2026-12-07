@@ -137,7 +137,7 @@ impl Sender {
     /// The TLS options are invalid: an empty version range, or a client
     /// certificate whose key type is not supported.
     pub fn new(upstream: UpstreamConfig) -> Result<Self, CaError> {
-        let provider = Arc::new(rustls::crypto::ring::default_provider());
+        let provider = Arc::new(rustls::crypto::aws_lc_rs::default_provider());
         let defaults = crate::ProxyConfig::default();
         Ok(Self {
             clients: Clients::new(&provider, &upstream)?,
