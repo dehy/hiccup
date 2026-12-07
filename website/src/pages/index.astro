@@ -62,7 +62,7 @@ const BUILD = __BUILD_COMMIT__;
 <div class="wrap">
   <div class="hero">
     <h1>A lean, open source intercepting proxy, written in Rust</h1>
-    <p class="lede">Hiccup is an intercepting proxy and Repeater for web security testing. It ships as one native binary, with no JVM, Electron or Python runtime, and all of it is open source under the AGPL: no paid edition, no account, no telemetry. It is agent ready: coding agents drive it from the same CLI you use. Hiccup is pre-alpha: the headless proxy, its history and the Repeater work today, and the desktop apps come next.</p>
+    <p class="lede">Hiccup is an intercepting proxy and Repeater for web security testing. It ships as one native binary, with no JVM, Electron or Python runtime, and all of it is open source under the AGPL: no paid edition, no account, no telemetry. It is agent ready: coding agents drive it from the same CLI you use. Hiccup is pre-alpha: the headless proxy, its history and the Repeater work today from the CLI, and the desktop apps already show the history and the intercept queue.</p>
     <div class="actions">
       <a class="btn primary" href={docs("getting-started")}>Get started</a>
       <a class="btn secondary" href={docs("roadmap")}>Read the roadmap</a>
@@ -92,10 +92,10 @@ user=carol&amp;role=admin
     </div>
 
     <dl class="figures">
-      <div><dt>Binary, stripped</dt><dd>8.4 MB</dd></div>
-      <div><dt>From launch to listening</dt><dd>9 ms</dd></div>
-      <div><dt>Memory at idle</dt><dd>15.2 MB</dd></div>
-      <div><dt>After 2,000 recorded requests</dt><dd>16.3 MB</dd></div>
+      <div><dt>Binary, stripped</dt><dd>9.9 MB</dd></div>
+      <div><dt>From launch to listening</dt><dd>10 ms</dd></div>
+      <div><dt>Memory at idle</dt><dd>16.3 MB</dd></div>
+      <div><dt>After 2,000 recorded requests</dt><dd>17.6 MB</dd></div>
     </dl>
     <p class="figures-note">Release build of commit <a href={commitUrl(CONTENT_BASE)}><code>{CONTENT_BASE.slice(0, 7)}</code></a> on an Apple M1 Pro running macOS: resident memory of <code>hiccup proxy start --foreground</code> recording history to a project file, and the median of five starts until the port accepts connections. Build it yourself and check.</p>
   </div>
