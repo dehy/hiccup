@@ -71,7 +71,7 @@ impl Interceptor {
         ca: Arc<CertificateAuthority>,
         upstream: &UpstreamConfig,
     ) -> Result<Self, CaError> {
-        let provider = Arc::new(rustls::crypto::ring::default_provider());
+        let provider = Arc::new(rustls::crypto::aws_lc_rs::default_provider());
         Ok(Self {
             ca,
             leaf_key: KeyPair::generate_for(&PKCS_ECDSA_P256_SHA256)?,

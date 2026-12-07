@@ -21,8 +21,8 @@ tracing.workspace = true
 uniffi = { workspace = true, optional = true }
 
 [target.'cfg(windows)'.dependencies]
+aws-lc-rs.workspace = true
 interprocess.workspace = true
-ring.workspace = true
 widestring.workspace = true
 
 [dev-dependencies]
