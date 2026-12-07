@@ -2,4 +2,4 @@
 // The commit of main that the landing page copy, its measured figures and
 // docs/getting-started.md were written and checked against. Update it when
 // you re-check them against a newer commit.
-export const CONTENT_BASE = "5141b1f6858425889e7f23228d63418bc95ef17f";
+export const CONTENT_BASE = "27b12816f2a67d265e1d6b2b18a70b84f4a70fda";

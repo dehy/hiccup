@@ -1,6 +1,6 @@
 # Getting started
 
-Hiccup is pre-alpha. There are no release binaries yet, so you build it from source. The headless proxy, its history and the Repeater work from the CLI on macOS, Windows and Linux. The desktop apps are on the [roadmap](../ROADMAP.md).
+Hiccup is pre-alpha. There are no release binaries yet, so you build it from source. The headless proxy, its history and the Repeater work from the CLI on macOS, Windows and Linux. The desktop apps, built from source too, show the history and hold messages in the intercept queue; Repeater comes to them next (see the [roadmap](../ROADMAP.md)).
 
 ## Install
 
