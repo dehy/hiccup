@@ -8,6 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
+- The Linux app's Intercept page, the same as on macOS and Windows: the rules bar, the live queue, the editor with Forward (Ctrl+Enter), Drop (Ctrl+Alt+Backspace), Forward All and "Update Content-Length". The rules are read again each time the page is opened.
 - The Windows app's Intercept pane, the same as the macOS one: the rules bar, the live queue, the editor with Forward (Ctrl+Enter), Drop (Ctrl+Alt+Backspace), Forward All and "Update Content-Length". The rules are read again each time the pane is opened.
 - The macOS app's Intercept pane: Requests and Responses toggles with their rules (hosts, methods, path, in scope, timeout and what happens on timeout), the queue of held messages, live (a forward from the CLI updates it), and the selected message in the editor: Forward (⌘↩) sends it with your edits byte for byte, Drop (⌥⌘⌫) answers the client with a 502, Forward All releases the queue. "Update Content-Length" keeps the header to the body's length as you type, changing no other byte; `hiccup intercept edit --update-content-length` does the same from the CLI. The helper works on held responses too.
 - The Linux app's message viewer, the same as on macOS and Windows: selecting an exchange shows its request and response below the list, in a split the user can drag, each as Raw (a `GtkTextView` with tags from the core's spans), Headers or Hex, with the editable mode for the intercept page and Repeater.

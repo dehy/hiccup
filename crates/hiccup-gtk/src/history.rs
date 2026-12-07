@@ -595,7 +595,7 @@ const COLUMNS: &[(&str, bool, CellText)] = &[
 /// A request target without its scheme and host, as the server got it (the
 /// Host column has the host): `http://host/a?b` (absolute-form, plain HTTP
 /// through a proxy) is `/a?b`.
-fn path(target: &str) -> &str {
+pub(crate) fn path(target: &str) -> &str {
     let Some((_, rest)) = target.split_once("://") else {
         return target;
     };
@@ -603,7 +603,7 @@ fn path(target: &str) -> &str {
 }
 
 /// The upstream host, without its port.
-fn host(upstream: &str) -> &str {
+pub(crate) fn host(upstream: &str) -> &str {
     upstream.rsplit_once(':').map_or(upstream, |(host, _)| host)
 }
 
