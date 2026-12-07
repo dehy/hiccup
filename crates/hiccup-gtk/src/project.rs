@@ -15,12 +15,14 @@ use hiccup_ffi::{Event, EventListener, Hiccup, HiccupError};
 use tokio::sync::mpsc;
 
 use crate::history::History;
+use crate::intercept::Intercept;
 
 /// Opens `path` in a new window, creating the project if needed.
 pub fn open(app: &adw::Application, path: PathBuf) {
     let project = Rc::new(Project::new(&path));
     let stack = gtk::Stack::new();
     stack.add_titled(&project.view.page, Some("proxy"), "Proxy");
+    stack.add_titled(&project.view.intercept, Some("intercept"), "Intercept");
     stack.add_titled(&project.view.history, Some("history"), "History");
     stack.add_titled(
         &planned("Repeater tabs come to the app in M6. <tt>hiccup repeater</tt> works today."),
@@ -32,6 +34,16 @@ pub fn open(app: &adw::Application, path: PathBuf) {
         Some("settings"),
         "Settings",
     );
+    let shown = project.clone();
+    stack.connect_visible_child_name_notify(move |stack| {
+        // The CLI may have changed the rules since: read them again (#106).
+        let intercept = shown.intercept.borrow().clone();
+        if let (Some("intercept"), Some(intercept)) =
+            (stack.visible_child_name().as_deref(), intercept)
+        {
+            glib::spawn_future_local(intercept.load());
+        }
+    });
     let sidebar = gtk::StackSidebar::builder()
         .stack(&stack)
         .width_request(180)
@@ -93,6 +105,8 @@ struct Project {
     stopped: Cell<bool>,
     /// The History pane, once the project is open.
     history: RefCell<Option<Rc<History>>>,
+    /// The Intercept page, once the project is open.
+    intercept: RefCell<Option<Rc<Intercept>>>,
     view: View,
 }
 
@@ -101,6 +115,8 @@ struct View {
     page: adw::PreferencesPage,
     /// Holds the History pane once the project is open.
     history: gtk::Box,
+    /// Holds the Intercept page once the project is open.
+    intercept: gtk::Box,
     controls: adw::PreferencesGroup,
     state: adw::ActionRow,
     toggle: gtk::Button,
@@ -144,9 +160,11 @@ impl Project {
             unserved: RefCell::default(),
             stopped: Cell::new(false),
             history: RefCell::default(),
+            intercept: RefCell::default(),
             view: View {
                 page,
                 history: gtk::Box::new(gtk::Orientation::Vertical, 0),
+                intercept: gtk::Box::new(gtk::Orientation::Vertical, 0),
                 controls,
                 state,
                 toggle,
@@ -177,6 +195,10 @@ impl Project {
         let (history, pane) = History::new(hiccup.clone());
         self.view.history.append(&pane);
         *self.history.borrow_mut() = Some(history);
+        let (intercept, page) = Intercept::new(hiccup.clone());
+        self.view.intercept.append(&page);
+        glib::spawn_future_local(intercept.clone().load());
+        *self.intercept.borrow_mut() = Some(intercept);
         let (events, mut received) = mpsc::unbounded_channel();
         let subscription = hiccup.subscribe(Arc::new(Listener(events)));
         let project = self.clone();
@@ -189,11 +211,13 @@ impl Project {
                         *project.proxy.borrow_mut() = Some(event);
                         project.render();
                     }
-                    Event::HistoryRecorded { .. } | Event::Lagged { .. } => {
-                        let history = project.history.borrow().clone();
-                        if let Some(history) = history {
-                            glib::spawn_future_local(history.refresh());
-                        }
+                    Event::HistoryRecorded { .. } => project.refresh_history(),
+                    Event::InterceptPending { .. } | Event::InterceptResolved { .. } => {
+                        project.refresh_intercept();
+                    }
+                    Event::Lagged { .. } => {
+                        project.refresh_history();
+                        project.refresh_intercept();
                     }
                     _ => {}
                 }
@@ -207,6 +231,20 @@ impl Project {
         }
         glib::spawn_future_local(self.watch_stopped(hiccup));
         Ok(())
+    }
+
+    fn refresh_history(&self) {
+        let history = self.history.borrow().clone();
+        if let Some(history) = history {
+            glib::spawn_future_local(history.refresh());
+        }
+    }
+
+    fn refresh_intercept(&self) {
+        let intercept = self.intercept.borrow().clone();
+        if let Some(intercept) = intercept {
+            glib::spawn_future_local(intercept.refresh());
+        }
     }
 
     async fn toggle_proxy(self: Rc<Self>) {
