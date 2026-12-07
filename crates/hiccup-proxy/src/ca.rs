@@ -20,11 +20,11 @@ use std::fs;
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 
+use aws_lc_rs::rand::{SecureRandom, SystemRandom};
 use rcgen::{
     BasicConstraints, CertificateParams, DistinguishedName, DnType, ExtendedKeyUsagePurpose, IsCa,
     Issuer, KeyPair, KeyUsagePurpose, PKCS_ECDSA_P256_SHA256, SanType, SerialNumber,
 };
-use aws_lc_rs::rand::{SecureRandom, SystemRandom};
 use time::{Duration, OffsetDateTime};
 
 /// File name of the CA certificate (PEM) inside the data directory.
