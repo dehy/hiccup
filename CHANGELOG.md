@@ -94,4 +94,5 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Fixed
 
+- The apps' History pane stayed empty when the project had no exchange when it opened: the first exchanges recorded afterwards were not listed until it was reopened.
 - A registry directory whose socket path is too long for the OS (104 bytes on macOS, 108 on Linux) is now explained, with the fix (a shorter `--runtime-dir` or `HICCUP_RUNTIME_DIR`), instead of `path must be shorter than SUN_LEN`.
