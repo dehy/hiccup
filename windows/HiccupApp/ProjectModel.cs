@@ -21,6 +21,8 @@ public sealed class ProjectModel(string path, DispatcherQueue ui)
     public event Action? Changed;
     /// The recorded exchanges, once the project is open.
     public HistoryModel? History { get; private set; }
+    /// The intercept queue, once the project is open.
+    public InterceptModel? Intercept { get; private set; }
 
     private Hiccup? hiccup;
     private Subscription? subscription;
@@ -43,6 +45,7 @@ public sealed class ProjectModel(string path, DispatcherQueue ui)
             var dataDir = HiccupFfiMethods.DefaultDataDir() ?? Path.GetTempPath();
             hiccup = new Hiccup(Name, dataDir, path);
             History = new HistoryModel(hiccup);
+            Intercept = new InterceptModel(hiccup);
             subscription = hiccup.Subscribe(new Listener(e => ui.TryEnqueue(() => Handle(e))));
             Proxy = await hiccup.ProxyStatus();
             // The window works without the CLI: a registry failure is a warning.
@@ -109,8 +112,15 @@ public sealed class ProjectModel(string path, DispatcherQueue ui)
                 Proxy = state.Event;
                 Changed?.Invoke();
                 break;
-            case Event.HistoryRecorded or Event.Lagged:
+            case Event.HistoryRecorded:
                 _ = History?.Refresh();
+                break;
+            case Event.InterceptPending or Event.InterceptResolved:
+                _ = Intercept?.Refresh();
+                break;
+            case Event.Lagged:
+                _ = History?.Refresh();
+                _ = Intercept?.Refresh();
                 break;
         }
     }

@@ -1,0 +1,113 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
+<!-- Hold, edit, forward and drop messages: the rules bar, the queue, and the
+     selected message in the editor. -->
+<UserControl
+    x:Class="HiccupApp.InterceptPane"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:local="using:HiccupApp"
+    PreviewKeyDown="Shortcut">
+    <UserControl.Resources>
+        <!-- The header and every row share these widths. -->
+        <GridLength x:Key="IdWidth">50</GridLength>
+        <GridLength x:Key="DirectionWidth">80</GridLength>
+        <GridLength x:Key="MethodWidth">70</GridLength>
+        <GridLength x:Key="HostWidth">*</GridLength>
+        <GridLength x:Key="TargetWidth">2*</GridLength>
+        <GridLength x:Key="StatusWidth">55</GridLength>
+        <GridLength x:Key="WaitingWidth">70</GridLength>
+    </UserControl.Resources>
+    <Grid RowDefinitions="Auto,Auto,*,2*,Auto,Auto">
+        <!-- Toggles apply at once, fields on Enter. Below its width, the bar scrolls sideways. -->
+        <ScrollViewer HorizontalScrollMode="Auto" HorizontalScrollBarVisibility="Auto"
+                      VerticalScrollMode="Disabled" VerticalScrollBarVisibility="Disabled">
+            <StackPanel Orientation="Horizontal" Padding="8" Spacing="8">
+                <CheckBox x:Name="RequestsBox" Content="Requests" MinWidth="0" Click="ApplyToggle" />
+                <CheckBox x:Name="ResponsesBox" Content="Responses" MinWidth="0" Click="ApplyToggle" />
+                <TextBox x:Name="HostsBox" Width="160" PlaceholderText="Hosts" KeyDown="ApplyOnEnter"
+                         ToolTipService.ToolTip="Host patterns, comma-separated: example.com, *.example.com" />
+                <TextBox x:Name="MethodsBox" Width="100" PlaceholderText="Methods" KeyDown="ApplyOnEnter"
+                         ToolTipService.ToolTip="Methods, comma-separated: POST, PUT" />
+                <TextBox x:Name="PathBox" Width="200" PlaceholderText="Path" KeyDown="ApplyOnEnter"
+                         ToolTipService.ToolTip="A regular expression matched against the path and query" />
+                <CheckBox x:Name="InScopeBox" Content="In scope" MinWidth="0" Click="ApplyToggle" />
+                <TextBox x:Name="TimeoutBox" Width="80" PlaceholderText="Timeout" KeyDown="ApplyOnEnter"
+                         ToolTipService.ToolTip="Seconds a message may wait; empty: forever" />
+                <ComboBox x:Name="OnTimeoutBox" SelectedIndex="0" SelectionChanged="ApplyOnTimeout"
+                          ToolTipService.ToolTip="What happens when the timeout ends">
+                    <x:String>then forward</x:String>
+                    <x:String>then drop</x:String>
+                </ComboBox>
+                <Button x:Name="ForwardAllButton" Content="Forward All" Click="ForwardAll" IsEnabled="False" />
+            </StackPanel>
+        </ScrollViewer>
+        <Grid Grid.Row="1" Padding="4,4" ColumnSpacing="8" BorderThickness="0,1,0,1"
+              BorderBrush="{ThemeResource DividerStrokeColorDefaultBrush}">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="{StaticResource IdWidth}" />
+                <ColumnDefinition Width="{StaticResource DirectionWidth}" />
+                <ColumnDefinition Width="{StaticResource MethodWidth}" />
+                <ColumnDefinition Width="{StaticResource HostWidth}" />
+                <ColumnDefinition Width="{StaticResource TargetWidth}" />
+                <ColumnDefinition Width="{StaticResource StatusWidth}" />
+                <ColumnDefinition Width="{StaticResource WaitingWidth}" />
+            </Grid.ColumnDefinitions>
+            <TextBlock Text="#" Style="{StaticResource CaptionTextBlockStyle}" />
+            <TextBlock Grid.Column="1" Text="Direction" Style="{StaticResource CaptionTextBlockStyle}" />
+            <TextBlock Grid.Column="2" Text="Method" Style="{StaticResource CaptionTextBlockStyle}" />
+            <TextBlock Grid.Column="3" Text="Host" Style="{StaticResource CaptionTextBlockStyle}" />
+            <TextBlock Grid.Column="4" Text="Target" Style="{StaticResource CaptionTextBlockStyle}" />
+            <TextBlock Grid.Column="5" Text="Status" Style="{StaticResource CaptionTextBlockStyle}" />
+            <TextBlock Grid.Column="6" Text="Waiting" Style="{StaticResource CaptionTextBlockStyle}" />
+        </Grid>
+        <ListView x:Name="List" Grid.Row="2" SelectionMode="Single" SelectionChanged="Selected">
+            <ListView.ItemContainerStyle>
+                <Style TargetType="ListViewItem">
+                    <Setter Property="MinHeight" Value="28" />
+                    <Setter Property="Padding" Value="4,0" />
+                    <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                </Style>
+            </ListView.ItemContainerStyle>
+            <ListView.ItemTemplate>
+                <DataTemplate x:DataType="local:PendingRow">
+                    <Grid ColumnSpacing="8">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="{StaticResource IdWidth}" />
+                            <ColumnDefinition Width="{StaticResource DirectionWidth}" />
+                            <ColumnDefinition Width="{StaticResource MethodWidth}" />
+                            <ColumnDefinition Width="{StaticResource HostWidth}" />
+                            <ColumnDefinition Width="{StaticResource TargetWidth}" />
+                            <ColumnDefinition Width="{StaticResource StatusWidth}" />
+                            <ColumnDefinition Width="{StaticResource WaitingWidth}" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Text="{x:Bind Id}" />
+                        <TextBlock Grid.Column="1" Text="{x:Bind Direction}" />
+                        <TextBlock Grid.Column="2" Text="{x:Bind Method}" TextTrimming="CharacterEllipsis" />
+                        <TextBlock Grid.Column="3" Text="{x:Bind Host}" TextTrimming="CharacterEllipsis" />
+                        <TextBlock Grid.Column="4" Text="{x:Bind Target}" TextTrimming="CharacterEllipsis" />
+                        <TextBlock Grid.Column="5" Text="{x:Bind Status}" />
+                        <TextBlock Grid.Column="6" Text="{x:Bind Waiting, Mode=OneWay}" />
+                    </Grid>
+                </DataTemplate>
+            </ListView.ItemTemplate>
+        </ListView>
+        <Grid Grid.Row="3" BorderThickness="0,1,0,0" BorderBrush="{ThemeResource DividerStrokeColorDefaultBrush}">
+            <local:MessageView x:Name="Editor" Visibility="Collapsed" />
+            <TextBlock x:Name="Empty" HorizontalAlignment="Center" VerticalAlignment="Center" TextWrapping="Wrap"
+                       Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+        </Grid>
+        <Border x:Name="Actions" Grid.Row="4" BorderThickness="0,1,0,0" Visibility="Collapsed"
+                BorderBrush="{ThemeResource DividerStrokeColorDefaultBrush}">
+        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Padding="8" Spacing="8">
+            <CheckBox x:Name="FixBox" Content="Update Content-Length" MinWidth="0" Click="ToggleFix"
+                      ToolTipService.ToolTip="Keep Content-Length to the body's length as you edit; no other byte changes" />
+            <!-- Their shortcuts are taken in PreviewKeyDown, before the editor. -->
+            <Button Content="Drop" Click="DropItem" ToolTipService.ToolTip="The client gets a 502 response from Hiccup (Ctrl+Alt+Backspace)" />
+            <Button Content="Forward" Click="ForwardItem" Style="{StaticResource AccentButtonStyle}"
+                    ToolTipService.ToolTip="Send it on, with your edits, byte for byte (Ctrl+Enter)" />
+        </StackPanel>
+        </Border>
+        <InfoBar x:Name="NoticeBar" Grid.Row="5" Severity="Warning" IsOpen="False" IsClosable="False" />
+    </Grid>
+</UserControl>
