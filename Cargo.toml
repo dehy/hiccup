@@ -42,7 +42,7 @@ interprocess = { version = "=2.4.11", features = ["tokio"] }
 proptest = "1"
 regex = "1"
 # SQLite is compiled in (bundled): the same version on every OS.
-rusqlite = { version = "0.43", features = ["bundled", "fallible_uint", "functions"] }
+rusqlite = { version = "0.44", features = ["bundled", "fallible_uint", "functions"] }
 rcgen = { version = "0.14", default-features = false, features = ["aws_lc_rs", "crypto", "pem", "x509-parser"] }
 rustls-platform-verifier = "0.7"
 serde = { version = "1", features = ["derive"] }
